@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { API_URL } from '../config';
 import { useNavigate } from 'react-router-dom';
 import { BsArrowLeft, BsCalendarEvent, BsClock } from 'react-icons/bs';
 
@@ -9,7 +10,7 @@ const ViewExams = () => {
     const role = localStorage.getItem('role') || 'student';
 
     useEffect(() => {
-        axios.get(`${import.meta.env.VITE_API_URL}/exam/all`)
+        axios.get(`${API_URL}/exam/all`)
             .then(res => setExams(res.data))
             .catch(err => console.log(err));
     }, []);

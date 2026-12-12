@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
+import { API_URL } from '../config';
 import { useNavigate } from 'react-router-dom';
 import { BsArrowLeft, BsBellFill, BsCheckCircleFill, BsClock, BsFileEarmarkText } from 'react-icons/bs';
 
@@ -12,7 +13,7 @@ const ViewNotifications = () => {
 
     useEffect(() => {
         if (userId && role) {
-            axios.get(`${import.meta.env.VITE_API_URL}/notification/user/${role}/${userId}`)
+            axios.get(`${API_URL}/notification/user/${role}/${userId}`)
                 .then(res => setNotifications(res.data))
                 .catch(err => console.log(err));
         }
@@ -22,7 +23,7 @@ const ViewNotifications = () => {
         setSelectedNotification(notification);
         if (!notification.isRead) {
             try {
-                await axios.put(`${import.meta.env.VITE_API_URL}/notification/read/${notification._id}`);
+                await axios.put(`${API_URL}/notification/read/${notification._id}`);
                 setNotifications(prev => prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n));
             } catch (err) {
                 console.error(err);

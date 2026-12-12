@@ -3,6 +3,7 @@ import axios from 'axios';
 import { useParams, useNavigate } from 'react-router-dom';
 import { BsPrinterFill, BsArrowLeft, BsDownload } from 'react-icons/bs';
 import { useReactToPrint } from 'react-to-print';
+import { API_URL } from '../config';
 import logo from '../assets/logo.png'; // Assuming logo exists
 
 const HallTicket = () => {
@@ -16,7 +17,7 @@ const HallTicket = () => {
         const studentId = localStorage.getItem('userId');
 
         // Fetch Exam Details
-        axios.get(`${import.meta.env.VITE_API_URL}/exam/all`) // Use existing all route and filter or create new single route. Filtering for now to save time.
+        axios.get(`${API_URL}/exam/all`) // Use existing all route and filter or create new single route. Filtering for now to save time.
             .then(res => {
                 const foundExam = res.data.find(e => e._id === examId);
                 setExam(foundExam);
@@ -25,7 +26,7 @@ const HallTicket = () => {
 
         // Fetch Student Details
         if (studentId) {
-            axios.get(`${import.meta.env.VITE_API_URL}/student/student/${studentId}`)
+            axios.get(`${API_URL}/student/student/${studentId}`)
                 .then(res => setStudent(res.data))
                 .catch(err => console.error(err));
         }

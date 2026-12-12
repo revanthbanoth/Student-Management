@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import BackButton from '../BackButton';
+import { API_URL } from '../../config';
 import { BsPlusCircle, BsPencilSquare, BsTrash } from 'react-icons/bs';
 
 const Classes = () => {
@@ -12,7 +13,7 @@ const Classes = () => {
     }, []);
 
     const fetchClasses = () => {
-        axios.get(`${import.meta.env.VITE_API_URL}/class/classes`)
+        axios.get(`${API_URL}/class/classes`)
             .then(res => setClasses(res.data))
             .catch(err => console.log(err));
     };
@@ -20,7 +21,7 @@ const Classes = () => {
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this class?")) {
             try {
-                const res = await axios.delete(`${import.meta.env.VITE_API_URL}/class/class/${id}`);
+                const res = await axios.delete(`${API_URL}/class/class/${id}`);
                 if (res.data.deleted) {
                     fetchClasses();
                 } else {

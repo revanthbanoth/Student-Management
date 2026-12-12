@@ -1,8 +1,10 @@
 const mongoose = require('mongoose');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const Student = require('./models/Student');
 const Class = require('./models/Class');
 
-const MONGO_URI = "mongodb://localhost:27017/student_management";
+const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/student_management";
 
 mongoose.connect(MONGO_URI)
     .then(async () => {

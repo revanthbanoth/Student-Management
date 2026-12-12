@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../BackButton';
+import { API_URL } from '../../config';
 
 const AddTeacher = () => {
     const [username, setUsername] = useState('');
@@ -15,7 +16,7 @@ const AddTeacher = () => {
 
     useEffect(() => {
         if (id) {
-            axios.get(`${import.meta.env.VITE_API_URL}/teacher/teacher/${id}`)
+            axios.get(`${API_URL}/teacher/teacher/${id}`)
                 .then(res => {
                     const teacher = res.data;
                     setUsername(teacher.username);
@@ -30,7 +31,7 @@ const AddTeacher = () => {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (id) {
-            axios.put(`${import.meta.env.VITE_API_URL}/teacher/teacher/${id}`, {
+            axios.put(`${API_URL}/teacher/teacher/${id}`, {
                 username, email, subject, contact
             })
                 .then(res => {
@@ -42,7 +43,7 @@ const AddTeacher = () => {
                 })
                 .catch(err => console.log(err));
         } else {
-            axios.post(`${import.meta.env.VITE_API_URL}/teacher/register`, {
+            axios.post(`${API_URL}/teacher/register`, {
                 username, password, email, subject, contact
             })
                 .then(res => {

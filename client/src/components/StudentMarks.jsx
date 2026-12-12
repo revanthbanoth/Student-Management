@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import BackButton from './BackButton';
+import { API_URL } from '../config';
 
 const StudentMarks = () => {
     const [marks, setMarks] = useState([]);
@@ -10,7 +11,7 @@ const StudentMarks = () => {
     useEffect(() => {
         const studentId = localStorage.getItem('userId');
         if (studentId) {
-            axios.get(`${import.meta.env.VITE_API_URL}/academic/marks/${studentId}`)
+            axios.get(`${API_URL}/academic/marks/${studentId}`)
                 .then(res => setMarks(res.data))
                 .catch(err => console.log(err));
         }

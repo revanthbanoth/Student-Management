@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import { API_URL } from '../config';
 import { useNavigate } from 'react-router-dom';
 import { BsPersonCircle, BsBellFill, BsCheckCircleFill, BsPencilSquare, BsCalendarCheck, BsBookHalf, BsEnvelopeFill, BsTelephoneFill, BsJournalBookmarkFill } from 'react-icons/bs';
 
@@ -20,12 +21,12 @@ const TeacherDashboard = () => {
         const teacherId = localStorage.getItem('userId');
         if (teacherId) {
             // Fetch Teacher Details
-            axios.get(`${import.meta.env.VITE_API_URL}/teacher/teacher/${teacherId}`)
+            axios.get(`${API_URL}/teacher/teacher/${teacherId}`)
                 .then(res => setTeacher(res.data))
                 .catch(err => console.log(err));
 
             // Fetch Classes
-            axios.get(`${import.meta.env.VITE_API_URL}/class/class/teacher/${teacherId}`)
+            axios.get(`${API_URL}/class/class/teacher/${teacherId}`)
                 .then(res => setClasses(res.data))
                 .catch(err => console.log(err));
         }
@@ -36,7 +37,7 @@ const TeacherDashboard = () => {
             const teacherId = localStorage.getItem('userId');
             if (teacherId) {
                 try {
-                    const res = await axios.get(`${import.meta.env.VITE_API_URL}/notification/user/teacher/${teacherId}`);
+                    const res = await axios.get(`${API_URL}/notification/user/teacher/${teacherId}`);
                     const notifs = res.data;
                     setNotifications(notifs);
 
@@ -58,7 +59,7 @@ const TeacherDashboard = () => {
 
     const handleClassSelect = (cls) => {
         setSelectedClass(cls);
-        axios.get(`${import.meta.env.VITE_API_URL}/student/students/grade/${cls.name}/section/${cls.section}`)
+        axios.get(`${API_URL}/student/students/grade/${cls.name}/section/${cls.section}`)
             .then(res => setStudents(res.data))
             .catch(err => console.log(err));
     };
@@ -70,7 +71,7 @@ const TeacherDashboard = () => {
         if (selectedClass && attendanceDate) {
             const fetchAttendance = async () => {
                 try {
-                    const res = await axios.get(`${import.meta.env.VITE_API_URL}/academic/attendance/class/${selectedClass._id}/date/${attendanceDate}`);
+                    const res = await axios.get(`${API_URL}/academic/attendance/class/${selectedClass._id}/date/${attendanceDate}`);
                     const newStatus = {};
                     res.data.forEach(record => {
                         if (record.periods) {
@@ -92,7 +93,7 @@ const TeacherDashboard = () => {
 
     const handleAttendanceChange = (studentId, period, status) => {
         setAttendanceStatus(prev => ({ ...prev, [`${studentId}-${period}`]: status }));
-        axios.post(`${import.meta.env.VITE_API_URL}/academic/attendance`, {
+        axios.post(`${API_URL}/academic/attendance`, {
             student_id: studentId,
             class_id: selectedClass._id,
             date: attendanceDate,
@@ -120,7 +121,7 @@ const TeacherDashboard = () => {
 
     const markAsRead = async (id) => {
         try {
-            await axios.put(`${import.meta.env.VITE_API_URL}/notification/read/${id}`);
+            await axios.put(`${API_URL}/notification/read/${id}`);
             setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
         } catch (err) { console.log(err); }
     };

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { BsPeopleFill, BsPersonVideo3, BsCollectionFill } from 'react-icons/bs';
 import { Link } from 'react-router-dom';
 import dashboardBg from '../../assets/dashboard-bg.png';
+import { API_URL } from '../../config';
 
 const DashboardHome = () => {
     const [stats, setStats] = useState({
@@ -18,13 +19,13 @@ const DashboardHome = () => {
     useEffect(() => {
         fetchStats();
         // Fetch teachers list for dropdown
-        axios.get(`${import.meta.env.VITE_API_URL}/teacher/teachers`)
+        axios.get(`${API_URL}/teacher/teachers`)
             .then(res => setTeachers(res.data))
             .catch(err => console.log("Error fetching teachers", err));
     }, []);
 
     const fetchStats = () => {
-        axios.get(`${import.meta.env.VITE_API_URL}/dashboard/stats`)
+        axios.get(`${API_URL}/dashboard/stats`)
             .then(res => {
                 setStats(res.data);
             })
@@ -56,7 +57,7 @@ const DashboardHome = () => {
         }
 
         try {
-            await axios.post(`${import.meta.env.VITE_API_URL}/notification/send`, formData, {
+            await axios.post(`${API_URL}/notification/send`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
             alert("Notification sent successfully!");

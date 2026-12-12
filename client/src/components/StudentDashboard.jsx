@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import logo from '../assets/logo.png';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { API_URL } from '../config';
 import { BsPersonCircle, BsBellFill, BsFileEarmarkTextFill, BsCheckCircleFill, BsGenderMale, BsCalendarEventFill, BsTelephoneFill, BsEnvelopeFill } from 'react-icons/bs';
 
 const StudentDashboard = () => {
@@ -13,12 +14,12 @@ const StudentDashboard = () => {
         const studentId = localStorage.getItem('userId');
         if (studentId) {
             // Fetch Student Details
-            axios.get(`${import.meta.env.VITE_API_URL}/student/student/${studentId}`)
+            axios.get(`${API_URL}/student/student/${studentId}`)
                 .then(res => setStudent(res.data))
                 .catch(err => console.log(err));
 
             // Fetch Attendance
-            axios.get(`${import.meta.env.VITE_API_URL}/academic/attendance/${studentId}`)
+            axios.get(`${API_URL}/academic/attendance/${studentId}`)
                 .then(res => setAttendance(res.data))
                 .catch(err => console.log(err));
         }
@@ -38,7 +39,7 @@ const StudentDashboard = () => {
             const studentId = localStorage.getItem('userId');
             if (studentId) {
                 try {
-                    const res = await axios.get(`${import.meta.env.VITE_API_URL}/notification/user/student/${studentId}`);
+                    const res = await axios.get(`${API_URL}/notification/user/student/${studentId}`);
                     const notifs = res.data;
                     setNotifications(notifs);
 
@@ -59,7 +60,7 @@ const StudentDashboard = () => {
 
     const markAsRead = async (id) => {
         try {
-            await axios.put(`${import.meta.env.VITE_API_URL}/notification/read/${id}`);
+            await axios.put(`${API_URL}/notification/read/${id}`);
             setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
         } catch (err) { console.log(err); }
     };

@@ -2,6 +2,8 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const path = require('path');
+const fs = require('fs');
 const router = require('./routes/router');
 const Admin = require('./models/Admin');
 
@@ -10,8 +12,15 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+// Trust Render/reverse proxy so req.protocol reflects https
+app.set('trust proxy', 1);
+
 app.use(express.json());
-app.use(cors());
+app.use(cors({
+    origin: process.env.CLIENT_URL
+        ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/+$/, ''))
+        : '*'
+}));
 
 // Routes
 app.use('/auth', router);
@@ -27,26 +36,41 @@ app.get('/', (req, res) => {
     res.send('Welcome to the Student Management System API');
 });
 
+app.get('/health', (req, res) => {
+    res.status(200).json({
+        status: 'ok',
+        dbConnected: mongoose.connection.readyState === 1
+    });
+});
+
 // Serve uploads
-app.use('/uploads', express.static('uploads'));
+const uploadsDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+}
+app.use('/uploads', express.static(uploadsDir));
 
 // Database Connection
-mongoose.connect(process.env.MONGO_URI)
-    .then(async () => {
-        console.log('Connected to MongoDB');
+if (!process.env.MONGO_URI) {
+    console.error('MONGO_URI environment variable is not set.');
+} else {
+    mongoose.connect(process.env.MONGO_URI)
+        .then(async () => {
+            console.log('Connected to MongoDB');
 
-        // Seed Admin if not exists
-        const adminCount = await Admin.countDocuments();
-        if (adminCount === 0) {
-            const newAdmin = new Admin({
-                username: 'admin',
-                password: 'admin123'
-            });
-            await newAdmin.save();
-            console.log("Default Admin Created: admin / admin123");
-        }
-    })
-    .catch(err => console.error('MongoDB connection error:', err));
+            // Seed Admin if not exists
+            const adminCount = await Admin.countDocuments();
+            if (adminCount === 0) {
+                const newAdmin = new Admin({
+                    username: 'admin',
+                    password: 'admin123'
+                });
+                await newAdmin.save();
+                console.log("Default Admin Created: admin / admin123");
+            }
+        })
+        .catch(err => console.error('MongoDB connection error:', err));
+}
 
 app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`);

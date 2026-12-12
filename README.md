@@ -1,62 +1,66 @@
 # Student Management System
 
-A full-stack Web Application built with the MERN Stack (MongoDB, Express, React, Node.js) for managing students and administrators.
+A full-stack Web Application built with the MERN Stack (MongoDB, Express, React, Node.js) for managing students, teachers, classes, exams, marks, attendance, and notifications.
 
-## 🚀 Features
-- **Role-based Login**: Separate access for Students and Admins.
-- **Admin Dashboard**: Manage students, view statistics, and handle administrative tasks.
-- **Student Portal**: View marks, attendance, and personal details.
-- **Modern UI**: Built with React and Tailwind CSS for a responsive, premium experience.
-
-## 🛠️ Tech Stack
+## Tech Stack
 - **Frontend**: React (Vite), Tailwind CSS
 - **Backend**: Node.js, Express.js
-- **Database**: MongoDB
+- **Database**: MongoDB Atlas
 
-## 📂 Project Structure
+## Project Structure
 ```
 Student Management/
-├── client/     # Frontend (React + Vite)
-├── server/     # Backend (Node + Express)
-└── README.md   # Project Documentation
+├── client/      # Frontend (React + Vite)
+├── server/      # Backend (Node + Express)
+└── render.yaml  # Render Blueprint (Backend Web Service + Frontend Static Site)
 ```
 
-## ⚡ Getting Started
+## Local Setup
 
-### Prerequisites
-- [Node.js](https://nodejs.org/) (v16 or higher)
-- [MongoDB](https://www.mongodb.com/try/download/community) (Installed and running locally)
-
-### 1. Setup Backend
-Open a terminal and run:
-```bash
-cd server
-npm install        # Install dependencies
-npm start          # Start the server (Runs on port 5000)
-```
-> **Note**: Ensure MongoDB is running before starting the server.
-
-### 2. Setup Frontend
-Open a **new** terminal and run:
-```bash
-cd client
-npm install        # Install dependencies
-npm run dev        # Start the development server
-```
-The application will be available at [http://localhost:5173](http://localhost:5173).
-
-## 🔧 Environment Variables
-**Server (`/server/.env`)**
+### 1. Backend (`/server`)
+Create `server/.env` (see `server/.env.example`):
 ```env
 PORT=5000
-MONGO_URL=mongodb://localhost:27017/student_management
+MONGO_URI=your_mongodb_connection_string
+```
+Then run:
+```bash
+cd server
+npm install
+npm start
 ```
 
-## 📝 Usage
-- **Home Page**: Choose to login as Admin or Student.
-- **Admin Login**: Use admin credentials (to be set up).
-- **Student Login**: Use student ID and password.
+### 2. Frontend (`/client`)
+Create `client/.env` (see `client/.env.example`):
+```env
+VITE_API_URL=http://localhost:5000
+```
+Then run:
+```bash
+cd client
+npm install
+npm run dev
+```
 
-## 📜 Scripts
-- `npm start` (Server): Runs the backend with Nodemon.
-- `npm run dev` (Client): Runs the frontend with Vite.
+## Deploying Frontend & Backend on Render
+
+### Option 1: Render Blueprint (Recommended)
+1. In the [Render Dashboard](https://dashboard.render.com/), click **New +** -> **Blueprint**.
+2. Connect the `revanthbanoth/Student-Management` GitHub repository (`render.yaml` will be detected automatically).
+3. When prompted for `MONGO_URI` on `student-management-backend`, paste your MongoDB Atlas connection string.
+4. Click **Apply** — Render will deploy both the backend Web Service and the frontend Static Site (with `VITE_API_URL` and SPA rewrite rules configured automatically).
+
+### Option 2: Manual Services on Render
+1. **Backend (Web Service)**:
+   - Root Directory: `server`
+   - Build Command: `npm install`
+   - Start Command: `npm start`
+   - Environment Variable: `MONGO_URI=<your_mongodb_atlas_uri>`
+2. **Frontend (Static Site)**:
+   - Root Directory: `client`
+   - Build Command: `npm install && npm run build`
+   - Publish Directory: `dist`
+   - Environment Variable: `VITE_API_URL=https://<your-backend-service>.onrender.com`
+   - Redirects/Rewrites: Source `/*`, Destination `/index.html`, Action `Rewrite`
+
+> **Note**: In MongoDB Atlas **Network Access**, ensure `0.0.0.0/0` is allowed so Render servers can connect to your cluster. Default admin credentials (`admin` / `admin123`) are seeded automatically on first startup if no admin exists.

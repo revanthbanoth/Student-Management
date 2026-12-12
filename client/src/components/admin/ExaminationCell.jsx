@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import { API_URL } from '../../config';
 import { BsCalendarEvent, BsPlusCircle, BsCheckCircleFill, BsExclamationTriangleFill } from 'react-icons/bs';
 
 const ExaminationCell = () => {
@@ -38,7 +39,7 @@ const ExaminationCell = () => {
                 time: r.time
             }));
 
-            const res = await axios.post(`${import.meta.env.VITE_API_URL}/exam/create`, {
+            const res = await axios.post(`${API_URL}/exam/create`, {
                 title,
                 description,
                 startDate,
@@ -73,7 +74,7 @@ const ExaminationCell = () => {
 
     const fetchClasses = async () => {
         try {
-            const res = await axios.get(`${import.meta.env.VITE_API_URL}/class/classes`);
+            const res = await axios.get(`${API_URL}/class/classes`);
             // Extract unique grades if necessary or just use class names
             setClassList(res.data);
         } catch (err) {
@@ -83,7 +84,7 @@ const ExaminationCell = () => {
 
     const fetchExams = async () => {
         try {
-            const res = await axios.get(`${import.meta.env.VITE_API_URL}/exam/all`);
+            const res = await axios.get(`${API_URL}/exam/all`);
             setExams(res.data);
         } catch (err) {
             console.error(err);
@@ -96,7 +97,7 @@ const ExaminationCell = () => {
 
     const fetchStudents = async () => {
         try {
-            const res = await axios.get(`${import.meta.env.VITE_API_URL}/student/students`);
+            const res = await axios.get(`${API_URL}/student/students`);
             setStudents(res.data);
         } catch (err) {
             console.error(err);
@@ -118,7 +119,7 @@ const ExaminationCell = () => {
 
     const toggleBlockStudent = async (studentId, action) => {
         try {
-            const res = await axios.put(`${import.meta.env.VITE_API_URL}/exam/block/${manageModal.exam._id}`, {
+            const res = await axios.put(`${API_URL}/exam/block/${manageModal.exam._id}`, {
                 studentId,
                 action
             });
@@ -149,7 +150,7 @@ const ExaminationCell = () => {
 
         try {
             // First release the exam hall ticket
-            await axios.put(`${import.meta.env.VITE_API_URL}/exam/release/${exam._id}`);
+            await axios.put(`${API_URL}/exam/release/${exam._id}`);
 
             const payload = {
                 recipient_role: targetAudience,
@@ -166,7 +167,7 @@ const ExaminationCell = () => {
                 payload.message = `Hall Ticket released for ${exam.title} (Grade: ${selectedGrade}). Check your Examination Schedule.`;
             }
 
-            const res = await axios.post(`${import.meta.env.VITE_API_URL}/notification/send`, payload);
+            const res = await axios.post(`${API_URL}/notification/send`, payload);
 
             if (res.data.sent) {
                 setStatus({ type: 'success', message: `Hall Ticket released and sent to students for ${exam.title}` });
