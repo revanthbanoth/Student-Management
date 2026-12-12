@@ -72,6 +72,6 @@ if (!process.env.MONGO_URI) {
         .catch(err => console.error('MongoDB connection error:', err));
 }
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
 });
