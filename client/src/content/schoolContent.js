@@ -1,5 +1,11 @@
 // Single content file for Campus Nexus School Website & Portal.
 // IMPORTANT: Entries marked [SAMPLE] are placeholders — replace them with your real school details and photos before launch.
+import campusImg from '../assets/school/campus.jpg';
+import libraryImg from '../assets/school/library.jpg';
+import scienceLabImg from '../assets/school/science-lab.jpg';
+import sportsImg from '../assets/school/sports.jpg';
+import artsImg from '../assets/school/arts.jpg';
+import eventsImg from '../assets/school/events.jpg';
 
 export const schoolContent = {
   isSample: true,
@@ -24,9 +30,9 @@ export const schoolContent = {
     primaryCta: 'Admissions',
     secondaryCta: 'Portal Login',
     photos: [
-      { src: null, alt: 'Main school building exterior', label: 'Main Campus Building [Replace with real photo]' },
-      { src: null, alt: 'Students reading in the school library', label: 'Library & Reading Room [Replace with real photo]' },
-      { src: null, alt: 'Students working together in a science lab', label: 'Science Laboratory [Replace with real photo]' }
+      { src: campusImg, alt: 'Main school building exterior with courtyard and trees', label: 'Main Campus Building [SAMPLE reference photo]' },
+      { src: libraryImg, alt: 'Sunlit school library and wooden reading room', label: 'Library & Reading Room [SAMPLE reference photo]' },
+      { src: scienceLabImg, alt: 'Clean school science laboratory with benches and microscopes', label: 'Science Laboratory [SAMPLE reference photo]' }
     ]
   },
 
@@ -48,7 +54,7 @@ export const schoolContent = {
         '[SAMPLE] Replace this space with a real welcome message from your school principal explaining the values and daily habits you encourage in students.',
       author: 'Principal Name [Replace before launch]',
       role: 'Principal',
-      photo: null // Replace with real photo path or URL
+      photo: libraryImg // [SAMPLE reference photo] Replace with a real photo of your principal before launch
     }
   },
 
@@ -94,14 +100,14 @@ export const schoolContent = {
     { time: '3:00 PM', title: 'Home Time', detail: 'Safe dispersal with class teachers and school staff.' }
   ],
 
-  // [SAMPLE] Add real photo URLs/imports before launch.
+  // [SAMPLE] Reference school photos — replace with your real school photography before launch.
   gallery: [
-    { id: 'g1', category: 'sports', title: 'School Playground & Athletics', alt: 'Campus playground photo placeholder', src: null },
-    { id: 'g2', category: 'science', title: 'Science Lab Practical Session', alt: 'Science lab photo placeholder', src: null },
-    { id: 'g3', category: 'arts', title: 'Art & Craft Classroom', alt: 'Art classroom photo placeholder', src: null },
-    { id: 'g4', category: 'events', title: 'Annual Day Gathering', alt: 'Annual day photo placeholder', src: null },
-    { id: 'g5', category: 'sports', title: 'Inter-House Games', alt: 'Inter-house games photo placeholder', src: null },
-    { id: 'g6', category: 'science', title: 'Exhibition Models & Displays', alt: 'Science exhibition photo placeholder', src: null }
+    { id: 'g1', category: 'sports', title: 'School Playground & Athletics', alt: 'School sports field and running track', src: sportsImg },
+    { id: 'g2', category: 'science', title: 'Science Lab Practical Session', alt: 'School science laboratory benches and microscopes', src: scienceLabImg },
+    { id: 'g3', category: 'arts', title: 'Art & Craft Classroom', alt: 'Art classroom with wooden easels and watercolor supplies', src: artsImg },
+    { id: 'g4', category: 'events', title: 'Annual Day Gathering', alt: 'School auditorium opening onto a wooden courtyard stage', src: eventsImg },
+    { id: 'g5', category: 'sports', title: 'Campus Courtyard & Walkways', alt: 'School campus courtyard with green lawns and walkways', src: campusImg },
+    { id: 'g6', category: 'science', title: 'Library & Reading Room', alt: 'Quiet school library with tall arched windows', src: libraryImg }
   ],
 
   events: [
