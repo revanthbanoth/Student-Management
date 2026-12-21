@@ -1,7 +1,8 @@
 const Notification = require('../models/Notification');
 const Student = require('../models/Student');
+const Class = require('../models/Class');
 const { sendNotificationSchema } = require('../validators/schemas');
-const { isTeacherAssignedToStudent, activeFilter } = require('../services/accessService');
+const { isTeacherAssignedToStudent, isTeacherAssignedToClass, activeFilter } = require('../services/accessService');
 const { uploadBufferToCloudinary, getSignedAttachmentUrl } = require('../utils/cloudinary');
 
 const canAccessNotification = async (user, notification) => {
@@ -17,6 +18,13 @@ const canAccessNotification = async (user, notification) => {
             const student = await Student.findOne(activeFilter({ _id: user.id }));
             return Boolean(student && student.grade === notification.target_grade);
         }
+        if (notification.recipient_role === 'class-students') {
+            const student = await Student.findOne(activeFilter({ _id: user.id }));
+            if (!student) return false;
+            if (student.class_id && String(student.class_id) === String(notification.target_class_id)) return true;
+            const cls = await Class.findOne(activeFilter({ _id: notification.target_class_id }));
+            return Boolean(cls && cls.name === student.grade && cls.section === student.section);
+        }
     }
     return false;
 };
@@ -30,15 +38,24 @@ const sendNotification = async (req, res, next) => {
             });
         }
 
-        const { recipient_role, recipient_id, message, type = 'info', target_grade } = parsed.data;
+        const { recipient_role, recipient_id, message, type = 'info', target_grade, target_class_id } = parsed.data;
 
         if (req.user.role === 'teacher') {
-            if (recipient_role !== 'student' || !recipient_id) {
-                return res.status(403).json({ message: 'Teachers can only send notifications to students in their assigned classes.' });
-            }
-            const { assigned } = await isTeacherAssignedToStudent(req.user.id, recipient_id);
-            if (!assigned) {
-                return res.status(403).json({ message: 'You are not assigned to this student\'s class.' });
+            if (recipient_role === 'class-students') {
+                if (!target_class_id) {
+                    return res.status(400).json({ message: 'target_class_id is required for class notices.' });
+                }
+                const cls = await Class.findOne(activeFilter({ _id: target_class_id }));
+                if (!cls || !(await isTeacherAssignedToClass(req.user.id, cls))) {
+                    return res.status(403).json({ message: 'You are not assigned to this class.' });
+                }
+            } else if (recipient_role === 'student' && recipient_id) {
+                const { assigned } = await isTeacherAssignedToStudent(req.user.id, recipient_id);
+                if (!assigned) {
+                    return res.status(403).json({ message: 'You are not assigned to this student\'s class.' });
+                }
+            } else {
+                return res.status(403).json({ message: 'Teachers can only send notifications to their assigned classes or students.' });
             }
         }
 
@@ -62,6 +79,7 @@ const sendNotification = async (req, res, next) => {
             message,
             type,
             target_grade: target_grade || null,
+            target_class_id: target_class_id || null,
             attachmentPublicId,
             attachmentResourceType,
             attachmentType
@@ -112,6 +130,12 @@ const getUserNotifications = async (req, res, next) => {
             const student = await Student.findOne(activeFilter({ _id: userId }));
             if (student) {
                 query.$or.push({ recipient_role: 'grade-students', target_grade: student.grade });
+                if (student.class_id) {
+                    query.$or.push({ recipient_role: 'class-students', target_class_id: student.class_id });
+                } else if (student.grade && student.section) {
+                    const cls = await Class.findOne(activeFilter({ name: student.grade, section: student.section }));
+                    if (cls) query.$or.push({ recipient_role: 'class-students', target_class_id: cls._id });
+                }
             }
         }
 

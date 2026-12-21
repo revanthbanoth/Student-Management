@@ -2,18 +2,44 @@ const Attendance = require('../models/Attendance');
 const Mark = require('../models/Mark');
 const { normalizeDateUtc } = require('./accessService');
 
-const recordAttendance = async ({ student_id, class_id, date, period, status }) => {
+const recordAttendance = async ({ student_id, class_id, date, period, status, changedBy = 'system' }) => {
     const normalizedDate = normalizeDateUtc(date);
-    const periodKey = `periods.period${Number(period)}`;
+    const periodNum = Number(period);
+    const fieldName = `period${periodNum}`;
 
-    return Attendance.findOneAndUpdate(
-        { student_id, date: normalizedDate },
-        {
-            $set: { class_id, [periodKey]: status },
-            $setOnInsert: { student_id, date: normalizedDate }
-        },
-        { upsert: true, new: true, runValidators: true }
-    );
+    let doc = await Attendance.findOne({ student_id, date: normalizedDate });
+    if (!doc) {
+        doc = new Attendance({
+            student_id,
+            class_id,
+            date: normalizedDate,
+            periods: { [fieldName]: status },
+            history: [{
+                period: periodNum,
+                previousStatus: null,
+                newStatus: status,
+                changedBy,
+                changedAt: new Date()
+            }]
+        });
+        await doc.save();
+        return doc;
+    }
+
+    const previousStatus = doc.periods?.[fieldName] || null;
+    doc.class_id = class_id;
+    doc.periods = { ...(doc.periods?.toObject ? doc.periods.toObject() : doc.periods), [fieldName]: status };
+    if (previousStatus !== status) {
+        doc.history.push({
+            period: periodNum,
+            previousStatus,
+            newStatus: status,
+            changedBy,
+            changedAt: new Date()
+        });
+    }
+    await doc.save();
+    return doc;
 };
 
 const getClassAttendanceByDate = async (classId, date) => {

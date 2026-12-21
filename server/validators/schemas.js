@@ -102,11 +102,12 @@ const blockSchema = z.object({
 });
 
 const sendNotificationSchema = z.object({
-    recipient_role: z.enum(['teacher', 'student', 'all-teachers', 'all-students', 'grade-students']),
+    recipient_role: z.enum(['teacher', 'student', 'all-teachers', 'all-students', 'grade-students', 'class-students']),
     recipient_id: z.string().trim().optional().nullable(),
     message: z.string().trim().min(1, 'Message is required').max(3000),
     type: z.string().trim().max(50).optional(),
-    target_grade: z.string().trim().max(50).optional().nullable()
+    target_grade: z.string().trim().max(50).optional().nullable(),
+    target_class_id: z.string().trim().optional().nullable()
 });
 
 const academicYearSchema = z.object({
@@ -141,6 +142,45 @@ const promoteStudentsSchema = z.object({
     graduate: z.boolean().optional()
 });
 
+const bulkAttendanceSchema = z.object({
+    class_id: z.string().trim().min(1),
+    date: z.string().trim().min(1),
+    records: z.array(z.object({
+        student_id: z.string().trim().min(1),
+        period: z.number().int().min(1).max(6),
+        status: z.enum(['Present', 'Absent'])
+    })).min(1)
+});
+
+const bulkMarksSchema = z.object({
+    class_id: z.string().trim().optional(),
+    subject: z.string().trim().min(1).max(100),
+    exam_type: z.string().trim().min(1).max(100),
+    max_score: z.number().min(1).max(1000).optional(),
+    entries: z.array(z.object({
+        student_id: z.string().trim().min(1),
+        score: z.number().min(0).max(1000)
+    })).min(1)
+});
+
+const timetableSchema = z.object({
+    class_id: z.string().trim().min(1),
+    teacher_id: z.string().trim().min(1),
+    subject_id: z.string().trim().min(1),
+    dayOfWeek: z.enum(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']),
+    period: z.number().int().min(1).max(6),
+    startTime: z.string().trim().min(1).max(20),
+    endTime: z.string().trim().min(1).max(20)
+});
+
+const homeworkSchema = z.object({
+    class_id: z.string().trim().min(1),
+    subject: z.string().trim().max(100).optional(),
+    title: z.string().trim().min(1).max(150),
+    description: z.string().max(3000).optional(),
+    dueDate: z.string().trim().min(1)
+});
+
 module.exports = {
     loginSchema,
     registerStudentSchema,
@@ -157,5 +197,9 @@ module.exports = {
     subjectSchema,
     assignmentSchema,
     resetPasswordSchema,
-    promoteStudentsSchema
+    promoteStudentsSchema,
+    bulkAttendanceSchema,
+    bulkMarksSchema,
+    timetableSchema,
+    homeworkSchema
 };
