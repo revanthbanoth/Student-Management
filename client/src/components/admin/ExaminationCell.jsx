@@ -1,492 +1,395 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import api from '../../api';
 import { useToast } from '../../context/ToastContext';
-import { BsCalendarEvent, BsPlusCircle, BsCheckCircleFill, BsExclamationTriangleFill } from 'react-icons/bs';
+import { BsPlus, BsCheckCircleFill, BsExclamationTriangleFill } from 'react-icons/bs';
+import BackButton from '../BackButton';
+
+const inputCls =
+  'w-full min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] text-base text-[var(--color-text)] rounded-[6px] px-3 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]';
 
 const ExaminationCell = () => {
-    const { toast } = useToast();
-    const [title, setTitle] = useState('');
-    const [startDate, setStartDate] = useState('');
-    const [endDate, setEndDate] = useState('');
-    const [description, setDescription] = useState('');
-    const [rows, setRows] = useState([{ subject: '', date: '', time: '' }]);
-    const [status, setStatus] = useState({ type: '', message: '' });
+  const { toast } = useToast();
+  const [title, setTitle] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [description, setDescription] = useState('');
+  const [rows, setRows] = useState([{ subject: '', date: '', time: '' }]);
+  const [status, setStatus] = useState({ type: '', message: '' });
 
-    const handleRowChange = (index, field, value) => {
-        const newRows = [...rows];
-        newRows[index][field] = value;
-        setRows(newRows);
-    };
+  const [exams, setExams] = useState([]);
+  const [hallTicketModal, setHallTicketModal] = useState({ open: false, exam: null });
+  const [targetAudience, setTargetAudience] = useState('all-students');
+  const [selectedGrade, setSelectedGrade] = useState('');
+  const [classList, setClassList] = useState([]);
 
-    const addRow = () => {
-        setRows([...rows, { subject: '', date: '', time: '' }]);
-    };
+  const [manageModal, setManageModal] = useState({ open: false, exam: null });
+  const [searchQuery, setSearchQuery] = useState('');
+  const [students, setStudents] = useState([]);
 
-    const removeRow = (index) => {
-        const newRows = [...rows];
-        newRows.splice(index, 1);
-        setRows(newRows);
-    };
+  const fetchClasses = async () => {
+    try {
+      const res = await api.get('/class/classes');
+      setClassList(res.data);
+    } catch (err) {
+      console.log(err);
+    }
+  };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        try {
-            setStatus({ type: 'loading', message: 'Publishing exam schedule...' });
+  const fetchExams = async () => {
+    try {
+      const res = await api.get('/exam/all');
+      setExams(res.data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
-            // Format timetable
-            const formattedTimetable = rows.map(r => ({
-                subject: r.subject,
-                date: r.date,
-                time: r.time
-            }));
+  const fetchStudents = async () => {
+    try {
+      const res = await api.get('/student/students');
+      setStudents(Array.isArray(res.data) ? res.data : res.data.students || []);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
-            const res = await api.post('/exam/create', {
-                title,
-                description,
-                startDate,
-                endDate,
-                timetable: formattedTimetable
-            });
+  useEffect(() => {
+    fetchExams();
+    fetchClasses();
+    fetchStudents();
+  }, []);
 
-            if (res.data.success) {
-                setStatus({ type: 'success', message: 'Exam dates released and notifications sent to all students and teachers!' });
-                setTitle('');
-                setStartDate('');
-                setEndDate('');
-                setDescription('');
-                setRows([{ subject: '', date: '', time: '' }]);
-            }
-        } catch (err) {
-            console.error(err);
-            setStatus({ type: 'error', message: 'Failed to publish exam schedule.' });
-        }
-    };
+  const handleRowChange = (index, field, value) => {
+    const newRows = [...rows];
+    newRows[index][field] = value;
+    setRows(newRows);
+  };
 
-    const [exams, setExams] = useState([]);
-    const [hallTicketModal, setHallTicketModal] = useState({ open: false, exam: null });
-    const [targetAudience, setTargetAudience] = useState('all-students'); // 'all-students' or 'grade-students'
-    const [selectedGrade, setSelectedGrade] = useState('');
-    const [classList, setClassList] = useState([]);
+  const addRow = () => setRows([...rows, { subject: '', date: '', time: '' }]);
 
-    React.useEffect(() => {
+  const removeRow = (index) => {
+    const newRows = [...rows];
+    newRows.splice(index, 1);
+    setRows(newRows);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      setStatus({ type: 'loading', message: 'Publishing exam schedule...' });
+      const res = await api.post('/exam/create', {
+        title,
+        description,
+        startDate,
+        endDate,
+        timetable: rows.map((r) => ({ subject: r.subject, date: r.date, time: r.time }))
+      });
+
+      if (res.data.success) {
+        setStatus({ type: 'success', message: 'Exam dates released and notifications sent to all students and teachers.' });
+        setTitle('');
+        setStartDate('');
+        setEndDate('');
+        setDescription('');
+        setRows([{ subject: '', date: '', time: '' }]);
         fetchExams();
-        fetchClasses();
-    }, []);
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus({ type: 'error', message: 'Failed to publish exam schedule.' });
+    }
+  };
 
-    const fetchClasses = async () => {
-        try {
-            const res = await api.get('/class/classes');
-            // Extract unique grades if necessary or just use class names
-            setClassList(res.data);
-        } catch (err) {
-            console.log(err);
+  const openManageModal = (exam) => {
+    setManageModal({ open: true, exam });
+    setSearchQuery('');
+  };
+
+  const toggleBlockStudent = async (studentId, action) => {
+    try {
+      const res = await api.put(`/exam/block/${manageModal.exam._id}`, { studentId, action });
+      if (res.data.success) {
+        setManageModal((prev) => ({
+          ...prev,
+          exam: { ...prev.exam, blockedCandidates: res.data.blockedCandidates }
+        }));
+        setExams((prev) =>
+          prev.map((e) => (e._id === manageModal.exam._id ? { ...e, blockedCandidates: res.data.blockedCandidates } : e))
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error('Failed to update access');
+    }
+  };
+
+  const openHallTicketModal = (exam) => {
+    setHallTicketModal({ open: true, exam });
+    setTargetAudience('all-students');
+    setSelectedGrade('');
+  };
+
+  const confirmSendHallTicket = async () => {
+    const { exam } = hallTicketModal;
+    if (!exam) return;
+
+    try {
+      await api.put(`/exam/release/${exam._id}`);
+
+      const payload = {
+        recipient_role: targetAudience,
+        message: `Hall Ticket released for ${exam.title}. Check your Examination Schedule to download it.`,
+        type: 'exam'
+      };
+
+      if (targetAudience === 'grade-students') {
+        if (!selectedGrade) {
+          toast.error('Please select a grade/class');
+          return;
         }
-    };
+        payload.target_grade = selectedGrade;
+        payload.message = `Hall Ticket released for ${exam.title} (Grade: ${selectedGrade}). Check your Examination Schedule.`;
+      }
 
-    const fetchExams = async () => {
-        try {
-            const res = await api.get('/exam/all');
-            setExams(res.data);
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    const [manageModal, setManageModal] = useState({ open: false, exam: null });
-    const [searchQuery, setSearchQuery] = useState('');
-    const [students, setStudents] = useState([]);
-
-    const fetchStudents = async () => {
-        try {
-            const res = await api.get('/student/students');
-            setStudents(res.data);
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    React.useEffect(() => {
+      const res = await api.post('/notification/send', payload);
+      if (res.data.sent) {
+        setStatus({ type: 'success', message: `Hall Ticket released and sent to students for ${exam.title}.` });
+        setHallTicketModal({ open: false, exam: null });
         fetchExams();
-        fetchClasses();
-        fetchStudents();
-    }, []);
+      }
+    } catch (err) {
+      console.error(err);
+      setStatus({ type: 'error', message: 'Failed to send Hall Ticket notification.' });
+    }
+  };
 
-    // ... fetchClasses and fetchExams remain same ...
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center gap-3 pb-4 border-b border-[var(--color-border)]">
+        <BackButton to="/dashboard" />
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--color-text)]">Examination Cell</h1>
+          <p className="text-xs text-[var(--color-muted)]">Schedule examinations, release hall tickets, and manage student eligibility.</p>
+        </div>
+      </div>
 
-    const openManageModal = (exam) => {
-        setManageModal({ open: true, exam });
-        setSearchQuery('');
-    };
-
-    const toggleBlockStudent = async (studentId, action) => {
-        try {
-            const res = await api.put(`/exam/block/${manageModal.exam._id}`, {
-                studentId,
-                action
-            });
-            if (res.data.success) {
-                // Update local state
-                setManageModal(prev => ({
-                    ...prev,
-                    exam: { ...prev.exam, blockedCandidates: res.data.blockedCandidates }
-                }));
-                // Update main exams list
-                setExams(prev => prev.map(e => e._id === manageModal.exam._id ? { ...e, blockedCandidates: res.data.blockedCandidates } : e));
-            }
-        } catch (err) {
-            console.error(err);
-            toast.error('Failed to update access');
-        }
-    };
-
-    const openHallTicketModal = (exam) => {
-        setHallTicketModal({ open: true, exam });
-        setTargetAudience('all-students');
-        setSelectedGrade('');
-    };
-
-    const confirmSendHallTicket = async () => {
-        const { exam } = hallTicketModal;
-        if (!exam) return;
-
-        try {
-            // First release the exam hall ticket
-            await api.put(`/exam/release/${exam._id}`);
-
-            const payload = {
-                recipient_role: targetAudience,
-                message: `Hall Ticket released for ${exam.title}. Check your Examination Schedule to download it.`,
-                type: 'exam'
-            };
-
-            if (targetAudience === 'grade-students') {
-                if (!selectedGrade) {
-                    toast.error('Please select a grade/class');
-                    return;
-                }
-                payload.target_grade = selectedGrade;
-                payload.message = `Hall Ticket released for ${exam.title} (Grade: ${selectedGrade}). Check your Examination Schedule.`;
-            }
-
-            const res = await api.post('/notification/send', payload);
-
-            if (res.data.sent) {
-                setStatus({ type: 'success', message: `Hall Ticket released and sent to students for ${exam.title}` });
-                setHallTicketModal({ open: false, exam: null });
-                fetchExams(); // Refresh to update isReleased status in list
-            }
-        } catch (err) {
-            console.error(err);
-            setStatus({ type: 'error', message: 'Failed to send Hall Ticket notification.' });
-        }
-    };
-
-    return (
-        <div className="space-y-8 relative">
-            {/* Modal */}
-            {hallTicketModal.open && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-                    <div className="bg-gray-800 border border-gray-600 rounded-2xl p-8 max-w-md w-full shadow-2xl relative">
-                        <button
-                            onClick={() => setHallTicketModal({ open: false, exam: null })}
-                            className="absolute top-4 right-4 text-gray-400 hover:text-white"
-                        >
-                            &times;
-                        </button>
-                        <h3 className="text-xl font-bold text-white mb-4">Send Hall Ticket</h3>
-                        <p className="text-gray-300 mb-6">Select recipients for <strong>{hallTicketModal.exam?.title}</strong>:</p>
-
-                        <div className="space-y-4 mb-8">
-                            <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-700 cursor-pointer hover:bg-gray-700/50 transition">
-                                <input
-                                    type="radio"
-                                    name="audience"
-                                    checked={targetAudience === 'all-students'}
-                                    onChange={() => setTargetAudience('all-students')}
-                                    className="text-blue-500 focus:ring-blue-500"
-                                />
-                                <span className="text-gray-200">All Students</span>
-                            </label>
-
-                            <label className="flex items-center gap-3 p-3 rounded-lg border border-gray-700 cursor-pointer hover:bg-gray-700/50 transition">
-                                <input
-                                    type="radio"
-                                    name="audience"
-                                    checked={targetAudience === 'grade-students'}
-                                    onChange={() => setTargetAudience('grade-students')}
-                                    className="text-blue-500 focus:ring-blue-500"
-                                />
-                                <span className="text-gray-200">Specific Grade / Class</span>
-                            </label>
-
-                            {targetAudience === 'grade-students' && (
-                                <div className="ml-8 mt-2">
-                                    <select
-                                        value={selectedGrade}
-                                        onChange={(e) => setSelectedGrade(e.target.value)}
-                                        className="w-full bg-gray-900 border border-gray-600 text-white rounded px-3 py-2 text-sm focus:border-blue-500 outline-none"
-                                    >
-                                        <option value="">-- Select Grade --</option>
-                                        {[...new Set(classList.map(c => c.grade || c.name))].map((g, idx) => (
-                                            <option key={idx} value={g}>{g}</option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="flex justify-end gap-3">
-                            <button
-                                onClick={() => setHallTicketModal({ open: false, exam: null })}
-                                className="px-4 py-2 rounded-lg text-gray-300 hover:bg-gray-700 transition"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                onClick={confirmSendHallTicket}
-                                className="bg-blue-600 hover:bg-blue-500 text-white px-6 py-2 rounded-lg font-bold shadow-lg transition"
-                            >
-                                Send Notification
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            <div className="bg-gray-800 rounded-2xl p-8 shadow-xl border border-gray-700 max-w-4xl mx-auto">
-                <div className="flex items-center gap-4 mb-8">
-                    <div className="p-3 bg-blue-600/20 rounded-xl text-blue-500">
-                        <BsCalendarEvent size={32} />
-                    </div>
-                    <div>
-                        <h2 className="text-3xl font-bold text-white">Examination Cell</h2>
-                        <p className="text-gray-400 mt-1">Schedule exams and notify students & faculty.</p>
-                    </div>
-                </div>
-
-                {status.message && (
-                    <div className={`p-4 rounded-xl mb-6 flex items-center gap-3 ${status.type === 'success' ? 'bg-green-500/10 text-green-400 border border-green-500/20' : status.type === 'error' ? 'bg-red-500/10 text-red-400 border border-red-500/20' : 'bg-blue-500/10 text-blue-400 border border-blue-500/20'}`}>
-                        {status.type === 'success' ? <BsCheckCircleFill /> : <BsExclamationTriangleFill />}
-                        <span className="font-medium">{status.message}</span>
-                    </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="space-y-6">
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-400 mb-2">Exam Title</label>
-                            <input
-                                type="text"
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                                placeholder="e.g. Mid-Term Examinations 2026"
-                                className="w-full bg-gray-900 border border-gray-700 text-white rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
-                                required
-                            />
-                        </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-400 mb-2">Start Date</label>
-                            <input
-                                type="date"
-                                value={startDate}
-                                onChange={(e) => setStartDate(e.target.value)}
-                                className="w-full bg-gray-900 border border-gray-700 text-white rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
-                                required
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-sm font-semibold text-gray-400 mb-2">End Date</label>
-                            <input
-                                type="date"
-                                value={endDate}
-                                onChange={(e) => setEndDate(e.target.value)}
-                                className="w-full bg-gray-900 border border-gray-700 text-white rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none"
-                                required
-                            />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label className="block text-sm font-semibold text-gray-400 mb-2">Description / Instructions</label>
-                        <textarea
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="General instructions for the students..."
-                            className="w-full bg-gray-900 border border-gray-700 text-white rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none min-h-[100px]"
-                        />
-                    </div>
-
-                    <div className="bg-gray-900/50 p-6 rounded-xl border border-gray-700">
-                        <div className="flex justify-between items-center mb-4">
-                            <label className="text-lg font-bold text-white">Timetable Schedule</label>
-                            <button
-                                type="button"
-                                onClick={addRow}
-                                className="flex items-center gap-2 text-sm bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg transition"
-                            >
-                                <BsPlusCircle /> Add Subject
-                            </button>
-                        </div>
-
-                        <div className="space-y-4">
-                            {rows.map((row, index) => (
-                                <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end bg-gray-800 p-4 rounded-lg border border-gray-700">
-                                    <div className="md:col-span-5">
-                                        <label className="block text-xs text-gray-500 mb-1">Subject</label>
-                                        <input
-                                            type="text"
-                                            value={row.subject}
-                                            onChange={(e) => handleRowChange(index, 'subject', e.target.value)}
-                                            placeholder="Mathematics"
-                                            className="w-full bg-gray-900 border border-gray-600 text-white rounded px-3 py-2 text-sm focus:border-blue-500 outline-none"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="md:col-span-3">
-                                        <label className="block text-xs text-gray-500 mb-1">Date</label>
-                                        <input
-                                            type="date"
-                                            value={row.date}
-                                            onChange={(e) => handleRowChange(index, 'date', e.target.value)}
-                                            className="w-full bg-gray-900 border border-gray-600 text-white rounded px-3 py-2 text-sm focus:border-blue-500 outline-none"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="md:col-span-3">
-                                        <label className="block text-xs text-gray-500 mb-1">Time</label>
-                                        <input
-                                            type="text"
-                                            value={row.time}
-                                            onChange={(e) => handleRowChange(index, 'time', e.target.value)}
-                                            placeholder="10:00 AM - 01:00 PM"
-                                            className="w-full bg-gray-900 border border-gray-600 text-white rounded px-3 py-2 text-sm focus:border-blue-500 outline-none"
-                                            required
-                                        />
-                                    </div>
-                                    <div className="md:col-span-1 flex justify-center">
-                                        {rows.length > 1 && (
-                                            <button
-                                                type="button"
-                                                onClick={() => removeRow(index)}
-                                                className="text-red-400 hover:text-red-300 p-2"
-                                                title="Remove"
-                                            >
-                                                &times;
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="flex justify-end pt-4">
-                        <button
-                            type="submit"
-                            className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-3 px-8 rounded-xl shadow-lg transform hover:-translate-y-1 transition duration-200"
-                        >
-                            Publish & Notify
-                        </button>
-                    </div>
-                </form>
-            </div >
-
-            {/* Access Control Modal */}
-            {manageModal.open && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-                    <div className="bg-gray-800 border border-gray-600 rounded-2xl p-8 max-w-2xl w-full shadow-2xl relative flex flex-col max-h-[85vh]">
-                        <button
-                            onClick={() => setManageModal({ open: false, exam: null })}
-                            className="absolute top-4 right-4 text-gray-400 hover:text-white"
-                        >
-                            &times;
-                        </button>
-                        <h3 className="text-xl font-bold text-white mb-2">Manage Hall Ticket Access</h3>
-                        <p className="text-sm text-gray-400 mb-4">Exam: <span className="text-white">{manageModal.exam?.title}</span></p>
-
-                        <div className="mb-4">
-                            <input
-                                type="text"
-                                placeholder="Search student by name or roll number..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-gray-900 border border-gray-600 text-white rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto space-y-2 pr-2 border-t border-gray-700 pt-4">
-                            {students
-                                .filter(s => s.username.toLowerCase().includes(searchQuery.toLowerCase()) || s.roll.toLowerCase().includes(searchQuery.toLowerCase()))
-                                .map(student => {
-                                    const isBlocked = manageModal.exam?.blockedCandidates?.includes(student._id);
-                                    return (
-                                        <div key={student._id} className="flex justify-between items-center bg-gray-900 p-3 rounded-lg border border-gray-700">
-                                            <div>
-                                                <p className="font-bold text-white">{student.username}</p>
-                                                <p className="text-xs text-gray-400">Roll: {student.roll} | Grade: {student.grade}</p>
-                                            </div>
-                                            <button
-                                                onClick={() => toggleBlockStudent(student._id, isBlocked ? 'unblock' : 'block')}
-                                                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition ${isBlocked ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-gray-700 hover:bg-gray-600 text-gray-300'}`}
-                                            >
-                                                {isBlocked ? 'Blocked' : 'Block Access'}
-                                            </button>
-                                        </div>
-                                    )
-                                })}
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            <div className="bg-gray-800 rounded-2xl p-8 shadow-xl border border-gray-700 max-w-4xl mx-auto">
-                <h3 className="text-2xl font-bold text-white mb-6">Published Exams</h3>
-                <div className="space-y-4">
-                    {exams.length === 0 ? (
-                        <p className="text-gray-400">No exams published yet.</p>
-                    ) : (
-                        exams.map(exam => (
-                            <div key={exam._id} className="bg-gray-900 p-6 rounded-xl border border-gray-700 flex flex-col md:flex-row justify-between items-center gap-4">
-                                <div>
-                                    <h4 className="text-xl font-bold text-white">{exam.title}</h4>
-                                    <div className="flex gap-3 text-gray-400 text-sm mt-1">
-                                        <span>{new Date(exam.startDate).toLocaleDateString()} - {new Date(exam.endDate).toLocaleDateString()}</span>
-                                        {exam.isReleased ? (
-                                            <span className="text-green-400 font-bold bg-green-900/30 px-2 rounded text-xs py-0.5 border border-green-500/30">Released</span>
-                                        ) : (
-                                            <span className="text-amber-400 font-bold bg-amber-900/30 px-2 rounded text-xs py-0.5 border border-amber-500/30">Not Released</span>
-                                        )}
-                                    </div>
-                                </div>
-
-                                <div className="flex gap-2">
-                                    <button
-                                        onClick={() => openManageModal(exam)}
-                                        className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded-lg font-bold shadow-lg transition text-sm"
-                                    >
-                                        Manage Access
-                                    </button>
-
-                                    {!exam.isReleased && (
-                                        <button
-                                            onClick={() => openHallTicketModal(exam)}
-                                            className="bg-green-600 hover:bg-green-500 text-white px-4 py-2 rounded-lg font-bold shadow-lg flex items-center gap-2 transition text-sm"
-                                        >
-                                            <BsCheckCircleFill /> Release Hall Ticket
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ))
-                    )}
-                </div>
+      {/* Release Hall Ticket Modal */}
+      {hallTicketModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-6 max-w-md w-full shadow-lg relative space-y-5">
+            <button type="button" aria-label="Close" onClick={() => setHallTicketModal({ open: false, exam: null })} className="absolute top-4 right-4 text-xl text-[var(--color-muted)] hover:text-[var(--color-text)] w-9 h-9">
+              &times;
+            </button>
+            <div>
+              <h3 className="text-lg font-bold text-[var(--color-text)]">Release Hall Ticket</h3>
+              <p className="text-sm text-[var(--color-muted)] mt-1">Select recipients for <strong>{hallTicketModal.exam?.title}</strong>:</p>
             </div>
-        </div >
-    );
+
+            <div className="space-y-2.5">
+              <label className="flex items-center gap-3 p-3 rounded-[6px] border border-[var(--color-border)] cursor-pointer hover:bg-[var(--color-paper)]">
+                <input type="radio" name="audience" checked={targetAudience === 'all-students'} onChange={() => setTargetAudience('all-students')} className="accent-[#1E3A5F]" />
+                <span className="text-sm text-[var(--color-text)]">All Students</span>
+              </label>
+
+              <label className="flex items-center gap-3 p-3 rounded-[6px] border border-[var(--color-border)] cursor-pointer hover:bg-[var(--color-paper)]">
+                <input type="radio" name="audience" checked={targetAudience === 'grade-students'} onChange={() => setTargetAudience('grade-students')} className="accent-[#1E3A5F]" />
+                <span className="text-sm text-[var(--color-text)]">Specific Grade / Class</span>
+              </label>
+
+              {targetAudience === 'grade-students' && (
+                <select value={selectedGrade} onChange={(e) => setSelectedGrade(e.target.value)} className={inputCls}>
+                  <option value="">-- Select Grade --</option>
+                  {[...new Set(classList.map((c) => c.grade || c.name))].map((g, idx) => (
+                    <option key={idx} value={g}>{g}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setHallTicketModal({ open: false, exam: null })} className="min-h-[40px] px-4 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)] text-sm font-medium">Cancel</button>
+              <button type="button" onClick={confirmSendHallTicket} className="min-h-[40px] bg-[#1E3A5F] hover:bg-[#162C49] text-white px-5 rounded-[6px] font-semibold text-sm">Send Notification</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Exam Form */}
+      <div className="bg-[var(--color-surface)] rounded-[8px] p-6 border border-[var(--color-border)] max-w-4xl">
+        <h2 className="text-base font-bold text-[var(--color-text)] mb-4">Publish New Exam Schedule</h2>
+
+        {status.message && (
+          <div className={`p-3.5 rounded-[6px] mb-5 flex items-center gap-2.5 text-sm border ${
+            status.type === 'success'
+              ? 'bg-[#ECFDF5] dark:bg-[#132E24] text-[#15803D] dark:text-[#6EE7B7] border-[#A7F3D0] dark:border-[#065F46]'
+              : status.type === 'error'
+                ? 'bg-[#FEF2F2] dark:bg-[#3A1E1E] text-[#A4432F] dark:text-[#FCA5A5] border-[#FECACA] dark:border-[#7F1D1D]'
+                : 'bg-[var(--color-paper)] text-[var(--color-text)] border-[var(--color-border)]'
+          }`}>
+            {status.type === 'success' ? <BsCheckCircleFill className="shrink-0" /> : <BsExclamationTriangleFill className="shrink-0" />}
+            <span>{status.message}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="md:col-span-2">
+              <label htmlFor="ex-title" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Exam Title</label>
+              <input id="ex-title" type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Mid-Term Examinations 2026" className={inputCls} required />
+            </div>
+            <div>
+              <label htmlFor="ex-start" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Start Date</label>
+              <input id="ex-start" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputCls} required />
+            </div>
+            <div>
+              <label htmlFor="ex-end" className="block text-xs font-medium text-[var(--color-muted)] mb-1">End Date</label>
+              <input id="ex-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={inputCls} required />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="ex-desc" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Description / Instructions</label>
+            <textarea id="ex-desc" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="General instructions for students..." className="w-full bg-[var(--color-surface)] border border-[var(--color-border)] text-base text-[var(--color-text)] rounded-[6px] p-3 focus:ring-2 focus:ring-[#1E3A5F] outline-none min-h-[96px]" />
+          </div>
+
+          <div className="bg-[var(--color-paper)] p-4 rounded-[6px] border border-[var(--color-border)]">
+            <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+              <span className="text-sm font-bold text-[var(--color-text)]">Timetable Schedule</span>
+              <button type="button" onClick={addRow} className="inline-flex items-center gap-1 min-h-[36px] text-xs font-semibold bg-[#1E3A5F] hover:bg-[#162C49] text-white px-3 rounded-[6px]">
+                <BsPlus size={16} aria-hidden="true" /> Add Subject
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {rows.map((row, index) => (
+                <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-[var(--color-surface)] p-3 rounded-[6px] border border-[var(--color-border)]">
+                  <div className="md:col-span-5">
+                    <label className="block text-xs text-[var(--color-muted)] mb-1">Subject</label>
+                    <input type="text" value={row.subject} onChange={(e) => handleRowChange(index, 'subject', e.target.value)} placeholder="Mathematics" className={inputCls} required />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block text-xs text-[var(--color-muted)] mb-1">Date</label>
+                    <input type="date" value={row.date} onChange={(e) => handleRowChange(index, 'date', e.target.value)} className={inputCls} required />
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block text-xs text-[var(--color-muted)] mb-1">Time</label>
+                    <input type="text" value={row.time} onChange={(e) => handleRowChange(index, 'time', e.target.value)} placeholder="10:00 AM - 01:00 PM" className={inputCls} required />
+                  </div>
+                  <div className="md:col-span-1 flex justify-end md:justify-center">
+                    {rows.length > 1 && (
+                      <button type="button" onClick={() => removeRow(index)} className="text-[#A4432F] hover:opacity-75 min-w-[36px] min-h-[36px] text-lg" title="Remove" aria-label="Remove row">
+                        &times;
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button type="submit" className="min-h-[44px] bg-[#1E3A5F] hover:bg-[#162C49] text-white font-semibold px-6 rounded-[6px] text-sm transition-colors">
+              Publish & Notify
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Access Control Modal */}
+      {manageModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-6 max-w-2xl w-full shadow-lg relative flex flex-col max-h-[85vh]">
+            <button type="button" aria-label="Close" onClick={() => setManageModal({ open: false, exam: null })} className="absolute top-4 right-4 text-xl text-[var(--color-muted)] hover:text-[var(--color-text)] w-9 h-9">
+              &times;
+            </button>
+            <h3 className="text-lg font-bold text-[var(--color-text)]">Manage Hall Ticket Access</h3>
+            <p className="text-xs text-[var(--color-muted)] mb-4">Exam: <span className="font-semibold text-[var(--color-text)]">{manageModal.exam?.title}</span></p>
+
+            <input
+              type="text"
+              placeholder="Search student by name or roll number..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`${inputCls} mb-4`}
+            />
+
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1 border-t border-[var(--color-border)] pt-4">
+              {students
+                .filter((s) => (s.username || '').toLowerCase().includes(searchQuery.toLowerCase()) || (s.roll || '').toLowerCase().includes(searchQuery.toLowerCase()))
+                .map((student) => {
+                  const isBlocked = manageModal.exam?.blockedCandidates?.includes(student._id);
+                  return (
+                    <div key={student._id} className="flex justify-between items-center bg-[var(--color-paper)] p-3 rounded-[6px] border border-[var(--color-border)] gap-3">
+                      <div>
+                        <p className="font-semibold text-sm text-[var(--color-text)]">{student.username}</p>
+                        <p className="text-xs text-[var(--color-muted)] tabular-nums">Roll: {student.roll} | Grade: {student.grade}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleBlockStudent(student._id, isBlocked ? 'unblock' : 'block')}
+                        className={`min-h-[36px] px-3.5 rounded-[6px] text-xs font-semibold transition-colors ${
+                          isBlocked
+                            ? 'bg-[#A4432F] hover:bg-[#8B3624] text-white'
+                            : 'bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[#ECE7DD] dark:hover:bg-[#232F40]'
+                        }`}
+                      >
+                        {isBlocked ? 'Blocked' : 'Block Access'}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Published Exams */}
+      <div className="bg-[var(--color-surface)] rounded-[8px] p-6 border border-[var(--color-border)] max-w-4xl">
+        <h2 className="text-base font-bold text-[var(--color-text)] mb-4">Published Exams</h2>
+        <div className="space-y-3">
+          {exams.length === 0 ? (
+            <p className="text-sm text-[var(--color-muted)]">No exams published yet.</p>
+          ) : (
+            exams.map((exam) => (
+              <div key={exam._id} className="bg-[var(--color-paper)] p-4 rounded-[6px] border border-[var(--color-border)] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                  <h3 className="text-base font-bold text-[var(--color-text)]">{exam.title}</h3>
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)] mt-1 tabular-nums">
+                    <span>{new Date(exam.startDate).toLocaleDateString()} – {new Date(exam.endDate).toLocaleDateString()}</span>
+                    {exam.isReleased ? (
+                      <span className="px-2 py-0.5 rounded-[4px] font-medium bg-[#ECFDF5] dark:bg-[#132E24] text-[#15803D] dark:text-[#6EE7B7]">Released</span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-[4px] font-medium bg-[#FFFBEB] dark:bg-[#3A2E14] text-[#92400E] dark:text-[#FCD34D]">Not Released</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openManageModal(exam)}
+                    className="min-h-[40px] bg-[var(--color-surface)] border border-[var(--color-border)] hover:bg-[#ECE7DD] dark:hover:bg-[#232F40] text-[var(--color-text)] px-3.5 rounded-[6px] font-medium text-xs"
+                  >
+                    Manage Access
+                  </button>
+
+                  {!exam.isReleased && (
+                    <button
+                      type="button"
+                      onClick={() => openHallTicketModal(exam)}
+                      className="min-h-[40px] bg-[#15803D] hover:bg-[#166534] text-white px-3.5 rounded-[6px] font-semibold inline-flex items-center gap-1.5 text-xs"
+                    >
+                      <BsCheckCircleFill aria-hidden="true" /> Release Hall Ticket
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default ExaminationCell;
