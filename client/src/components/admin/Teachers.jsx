@@ -1,97 +1,136 @@
-import React, { useEffect, useState } from 'react';
-import api from '../../api';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
+import { BsPlusCircle, BsPencilSquare, BsTrash, BsKeyFill } from 'react-icons/bs';
 import BackButton from '../BackButton';
-import { BsPlusCircle, BsPencilSquare, BsTrash } from 'react-icons/bs';
+import api from '../../api';
 
 const Teachers = () => {
     const [teachers, setTeachers] = useState([]);
+    const [search, setSearch] = useState('');
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [resetModal, setResetModal] = useState({ open: false, teacher: null, newPassword: '' });
+    const [feedback, setFeedback] = useState('');
+
+    const fetchTeachers = useCallback(async () => {
+        try {
+            const params = { page, limit: 15 };
+            if (search.trim()) params.search = search.trim();
+            const res = await api.get('/teacher/teachers', { params });
+            setTeachers(res.data.teachers || []);
+            setTotalPages(res.data.totalPages || 1);
+        } catch (err) {
+            console.error(err);
+        }
+    }, [page, search]);
 
     useEffect(() => {
         fetchTeachers();
-    }, []);
-
-    const fetchTeachers = () => {
-        api.get('/teacher/teachers')
-            .then(res => setTeachers(res.data))
-            .catch(err => console.log(err));
-    };
+    }, [fetchTeachers]);
 
     const handleDelete = async (id) => {
-        if (window.confirm("Are you sure you want to delete this teacher?")) {
-            try {
-                const res = await api.delete(`/teacher/teacher/${id}`);
-                if (res.data.deleted) {
-                    fetchTeachers();
-                } else {
-                    alert("Failed to delete");
-                }
-            } catch (err) {
-                console.log(err);
-                alert("Error deleting teacher");
-            }
+        if (!window.confirm('Archive this teacher?')) return;
+        try {
+            await api.delete(`/teacher/teacher/${id}`);
+            setFeedback('Teacher archived.');
+            fetchTeachers();
+        } catch (err) {
+            setFeedback(err.response?.data?.message || 'Error archiving teacher.');
+        }
+    };
+
+    const handleResetPassword = async (e) => {
+        e.preventDefault();
+        try {
+            await api.put(`/teacher/teacher/${resetModal.teacher._id}/reset-password`, {
+                newPassword: resetModal.newPassword
+            });
+            setFeedback(`Password reset for ${resetModal.teacher.username}.`);
+            setResetModal({ open: false, teacher: null, newPassword: '' });
+        } catch (err) {
+            setFeedback(err.response?.data?.message || 'Password reset failed.');
         }
     };
 
     return (
-        <div className="p-8 bg-gray-900 min-h-screen text-gray-100 font-sans">
-            <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-6">
-                <div className="flex items-center gap-4 bg-gray-800/40 p-3 pr-8 rounded-full border border-gray-700/50 backdrop-blur-sm shadow-lg">
+        <div className="space-y-6 text-gray-100">
+            <div className="flex flex-wrap justify-between items-center gap-4">
+                <div className="flex items-center gap-4">
                     <BackButton to="/dashboard" />
-                    <h1 className="text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-500 tracking-wide">Teachers</h1>
+                    <h1 className="text-3xl font-extrabold text-white">Teachers</h1>
                 </div>
-                <Link
-                    to="/dashboard/add-teacher"
-                    className="flex items-center bg-gradient-to-r from-green-600 to-emerald-600 text-white px-8 py-3 rounded-full shadow-lg hover:shadow-green-500/30 transform hover:-translate-y-1 transition duration-300 border border-green-500/20"
-                >
-                    <BsPlusCircle className="mr-3 text-xl" />
-                    <span className="font-bold tracking-wide">Add Teacher</span>
+                <Link to="/dashboard/add-teacher" className="flex items-center gap-2 bg-green-600 hover:bg-green-500 px-5 py-2 rounded-lg font-bold text-sm">
+                    <BsPlusCircle /> Add Teacher
                 </Link>
             </div>
 
-            <div className="bg-gray-800/50 backdrop-blur-xl rounded-3xl shadow-2xl overflow-hidden border border-gray-700/50 relative">
-                <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-green-500 via-emerald-500 to-teal-500"></div>
-                <table className="min-w-full leading-normal text-left">
-                    <thead>
-                        <tr className="bg-gray-900/50 text-green-300 border-b border-gray-700/50">
-                            <th className="px-8 py-5 text-sm font-bold uppercase tracking-wider">Name</th>
-                            <th className="px-8 py-5 text-sm font-bold uppercase tracking-wider">Subject</th>
-                            <th className="px-8 py-5 text-sm font-bold uppercase tracking-wider">Email</th>
-                            <th className="px-8 py-5 text-sm font-bold uppercase tracking-wider">Contact</th>
-                            <th className="px-8 py-5 text-sm font-bold uppercase tracking-wider">Actions</th>
+            {feedback && <div className="p-3 rounded-lg bg-green-900/40 border border-green-500/40 text-green-200 text-sm">{feedback}</div>}
+
+            <input
+                className="w-full max-w-md bg-gray-800 border border-gray-600 rounded-lg px-4 py-2 text-white text-sm"
+                placeholder="Search teacher by name, email, subject, contact..."
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            />
+
+            <div className="bg-gray-800 border border-gray-700 rounded-2xl overflow-x-auto">
+                <table className="min-w-full text-left text-sm">
+                    <thead className="bg-gray-900 text-green-300 uppercase text-xs">
+                        <tr>
+                            <th className="px-6 py-4">Name</th>
+                            <th className="px-6 py-4">Subject</th>
+                            <th className="px-6 py-4">Email</th>
+                            <th className="px-6 py-4">Contact</th>
+                            <th className="px-6 py-4">Actions</th>
                         </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-700/30">
-                        {teachers.map((teacher) => (
-                            <tr key={teacher._id} className="hover:bg-gray-700/30 transition duration-200 group">
-                                <td className="px-8 py-5 text-sm font-bold text-white group-hover:text-green-300 transition-colors">{teacher.username}</td>
-                                <td className="px-8 py-5 text-sm text-gray-300">{teacher.subject}</td>
-                                <td className="px-8 py-5 text-sm text-gray-400">{teacher.email}</td>
-                                <td className="px-8 py-5 text-sm text-gray-400">{teacher.contact}</td>
-                                <td className="px-8 py-5 text-sm">
-                                    <div className="flex gap-4">
-                                        <Link to={`/dashboard/edit-teacher/${teacher._id}`} className="text-blue-400 hover:text-white transition transform hover:scale-110 bg-blue-900/20 p-2 rounded-full hover:bg-blue-600">
-                                            <BsPencilSquare size={18} />
-                                        </Link>
-                                        <button
-                                            onClick={() => handleDelete(teacher._id)}
-                                            className="text-red-400 hover:text-white transition transform hover:scale-110 bg-red-900/20 p-2 rounded-full hover:bg-red-600"
-                                        >
-                                            <BsTrash size={18} />
-                                        </button>
-                                    </div>
+                    <tbody className="divide-y divide-gray-700">
+                        {teachers.map((t) => (
+                            <tr key={t._id} className="hover:bg-gray-700/40">
+                                <td className="px-6 py-4 font-bold text-white">{t.username}</td>
+                                <td className="px-6 py-4 text-gray-300">{t.subject}</td>
+                                <td className="px-6 py-4 text-gray-400">{t.email}</td>
+                                <td className="px-6 py-4 text-gray-400">{t.contact}</td>
+                                <td className="px-6 py-4 flex gap-3">
+                                    <Link to={`/dashboard/edit-teacher/${t._id}`} className="text-blue-400 hover:text-white" title="Edit"><BsPencilSquare size={18} /></Link>
+                                    <button onClick={() => setResetModal({ open: true, teacher: t, newPassword: '' })} className="text-amber-400 hover:text-white" title="Reset Password"><BsKeyFill size={18} /></button>
+                                    <button onClick={() => handleDelete(t._id)} className="text-red-400 hover:text-white" title="Archive"><BsTrash size={18} /></button>
                                 </td>
                             </tr>
                         ))}
+                        {teachers.length === 0 && <tr><td colSpan="5" className="p-8 text-center text-gray-500">No teachers found.</td></tr>}
                     </tbody>
                 </table>
-                {teachers.length === 0 && (
-                    <div className="p-12 text-center text-gray-500 text-lg flex flex-col items-center">
-                        <span className="text-4xl mb-4 opacity-50">👨‍🏫</span>
-                        No teachers found. Add one to see them here!
-                    </div>
-                )}
             </div>
+
+            <div className="flex justify-between items-center text-sm text-gray-400">
+                <span>Page {page} of {totalPages}</span>
+                <div className="flex gap-2">
+                    <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="px-4 py-1.5 rounded bg-gray-800 border border-gray-700 disabled:opacity-40">Prev</button>
+                    <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="px-4 py-1.5 rounded bg-gray-800 border border-gray-700 disabled:opacity-40">Next</button>
+                </div>
+            </div>
+
+            {resetModal.open && (
+                <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+                    <form onSubmit={handleResetPassword} className="bg-gray-800 border border-gray-600 rounded-2xl p-6 max-w-sm w-full space-y-4">
+                        <h3 className="text-lg font-bold text-white">Reset Password: {resetModal.teacher?.username}</h3>
+                        <input
+                            type="password"
+                            minLength={6}
+                            required
+                            placeholder="New password (min 6 chars)"
+                            className="w-full bg-gray-900 border border-gray-600 rounded-lg px-3 py-2 text-white"
+                            value={resetModal.newPassword}
+                            onChange={(e) => setResetModal((prev) => ({ ...prev, newPassword: e.target.value }))}
+                        />
+                        <div className="flex justify-end gap-2">
+                            <button type="button" onClick={() => setResetModal({ open: false, teacher: null, newPassword: '' })} className="px-4 py-2 rounded-lg bg-gray-700 text-sm">Cancel</button>
+                            <button type="submit" className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-sm font-bold">Reset</button>
+                        </div>
+                    </form>
+                </div>
+            )}
         </div>
     );
 };

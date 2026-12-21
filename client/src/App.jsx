@@ -19,6 +19,10 @@ import ViewExams from './components/ViewExams';
 import ViewNotifications from './components/ViewNotifications';
 import AddMarks from './components/AddMarks';
 import ExaminationCell from './components/admin/ExaminationCell';
+import AcademicYears from './components/admin/AcademicYears';
+import Subjects from './components/admin/Subjects';
+import Assignments from './components/admin/Assignments';
+import PromoteStudents from './components/admin/PromoteStudents';
 import HallTicket from './components/HallTicket';
 
 function App() {
@@ -81,6 +85,10 @@ function App() {
             <Route path="add-student" element={<AddStudent />} />
             <Route path="edit-student/:id" element={<AddStudent />} />
             <Route path="examination" element={<ExaminationCell />} />
+            <Route path="academic-years" element={<AcademicYears />} />
+            <Route path="subjects" element={<Subjects />} />
+            <Route path="assignments" element={<Assignments />} />
+            <Route path="promote" element={<PromoteStudents />} />
           </Route>
         </Routes>
       </BrowserRouter>

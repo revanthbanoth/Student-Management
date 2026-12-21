@@ -59,6 +59,30 @@ const Sidebar = () => {
                             <span className="font-medium group-hover:translate-x-1 transition-transform">Examination Cell</span>
                         </Link>
                     </li>
+                    <li>
+                        <Link to="/dashboard/academic-years" className="flex items-center px-4 py-3 rounded-xl text-gray-400 hover:text-white hover:bg-slate-800 transition-all duration-300">
+                            <BsFileText className="mr-3 text-xl" />
+                            <span className="font-medium">Academic Years</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link to="/dashboard/subjects" className="flex items-center px-4 py-3 rounded-xl text-gray-400 hover:text-white hover:bg-slate-800 transition-all duration-300">
+                            <BsFileText className="mr-3 text-xl" />
+                            <span className="font-medium">Subjects</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link to="/dashboard/assignments" className="flex items-center px-4 py-3 rounded-xl text-gray-400 hover:text-white hover:bg-slate-800 transition-all duration-300">
+                            <BsFileText className="mr-3 text-xl" />
+                            <span className="font-medium">Assignments</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link to="/dashboard/promote" className="flex items-center px-4 py-3 rounded-xl text-gray-400 hover:text-white hover:bg-slate-800 transition-all duration-300">
+                            <BsFileText className="mr-3 text-xl" />
+                            <span className="font-medium">Promote Students</span>
+                        </Link>
+                    </li>
                 </ul>
             </nav>
 
