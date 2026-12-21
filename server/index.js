@@ -74,6 +74,10 @@ app.use('/class', require('./routes/class'));
 app.use('/academic', require('./routes/academic'));
 app.use('/notification', require('./routes/notification'));
 app.use('/exam', require('./routes/exam'));
+app.use('/academic-year', require('./routes/academicYear'));
+app.use('/subject', require('./routes/subject'));
+app.use('/assignment', require('./routes/assignment'));
+app.use('/audit', require('./routes/audit'));
 
 // 404 & central error handling
 app.use(notFoundHandler);
