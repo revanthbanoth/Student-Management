@@ -25,7 +25,6 @@ function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<ChooseUser />} />
-        <Route path="/" element={<ChooseUser />} />
         <Route path="/login/:role" element={<Login />} />
         <Route path="/student/dashboard" element={<StudentDashboard />} />
         <Route path="/student/marks" element={<StudentMarks />} />
