@@ -200,6 +200,40 @@ const reviewLeaveSchema = z.object({
     reviewNote: z.string().trim().max(500).optional()
 });
 
+const feeStructureSchema = z.object({
+    name: z.string().trim().min(1).max(120),
+    grade: z.string().trim().min(1).max(50),
+    academicYear_id: z.string().trim().optional().nullable(),
+    amount: z.number().positive(),
+    dueDate: z.string().trim().min(1),
+    description: z.string().max(500).optional()
+});
+
+const feePaymentSchema = z.object({
+    student_id: z.string().trim().min(1),
+    feeStructure_id: z.string().trim().min(1),
+    amountPaid: z.number().positive(),
+    paymentDate: z.string().trim().optional(),
+    method: z.enum(['Cash', 'Bank Transfer', 'Cheque', 'UPI']).default('Cash'),
+    referenceNote: z.string().trim().max(200).optional()
+});
+
+const changePasswordSchema = z.object({
+    currentPassword: z.string().min(1, 'Current password is required'),
+    newPassword: z.string().min(6, 'New password must be at least 6 characters')
+});
+
+const forgotPasswordSchema = z.object({
+    identifier: z.string().trim().min(1, 'Username, roll number, or email is required'),
+    role: z.enum(['admin', 'teacher', 'student'])
+});
+
+const resetWithTokenSchema = z.object({
+    token: z.string().trim().min(1),
+    role: z.enum(['admin', 'teacher', 'student']),
+    newPassword: z.string().min(6, 'New password must be at least 6 characters')
+});
+
 module.exports = {
     loginSchema,
     registerStudentSchema,
@@ -223,5 +257,10 @@ module.exports = {
     homeworkSchema,
     schoolSettingsSchema,
     leaveRequestSchema,
-    reviewLeaveSchema
+    reviewLeaveSchema,
+    feeStructureSchema,
+    feePaymentSchema,
+    changePasswordSchema,
+    forgotPasswordSchema,
+    resetWithTokenSchema
 };

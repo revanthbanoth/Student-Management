@@ -10,6 +10,25 @@ const adminSchema = new mongoose.Schema({
         type: String,
         required: true,
         select: false
+    },
+    email: {
+        type: String,
+        trim: true,
+        default: ''
+    },
+    mustChangePassword: {
+        type: Boolean,
+        default: false
+    },
+    resetPasswordTokenHash: {
+        type: String,
+        default: null,
+        select: false
+    },
+    resetPasswordExpires: {
+        type: Date,
+        default: null,
+        select: false
     }
 });
 

@@ -82,6 +82,20 @@ const studentSchema = new mongoose.Schema({
         enum: ['Active', 'Inactive', 'Graduated', 'Transferred'],
         default: 'Active'
     },
+    mustChangePassword: {
+        type: Boolean,
+        default: false
+    },
+    resetPasswordTokenHash: {
+        type: String,
+        default: null,
+        select: false
+    },
+    resetPasswordExpires: {
+        type: Date,
+        default: null,
+        select: false
+    },
     isDeleted: {
         type: Boolean,
         default: false
