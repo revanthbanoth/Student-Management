@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../api';
 import { useParams, useNavigate } from 'react-router-dom';
 import BackButton from './BackButton';
-import { API_URL } from '../config';
 
 const AddMarks = () => {
     const { classId } = useParams();
@@ -20,13 +19,13 @@ const AddMarks = () => {
         const fetchClassAndStudents = async () => {
             try {
                 // Fetch class details
-                const classRes = await axios.get(`${API_URL}/class/class/${classId}`);
+                const classRes = await api.get(`/class/class/${classId}`);
                 const cls = classRes.data;
 
                 if (cls && cls.name) {
                     setClassName(`${cls.name} (${cls.section})`);
                     // Fetch students matching both grade and section
-                    const studentsRes = await axios.get(`${API_URL}/student/students/grade/${encodeURIComponent(cls.name)}/section/${encodeURIComponent(cls.section)}`);
+                    const studentsRes = await api.get(`/student/students/grade/${encodeURIComponent(cls.name)}/section/${encodeURIComponent(cls.section)}`);
                     setStudents(studentsRes.data);
                 }
             } catch (err) {
@@ -57,7 +56,7 @@ const AddMarks = () => {
         }
 
         try {
-            const res = await axios.post(`${API_URL}/academic/mark`, {
+            const res = await api.post('/academic/mark', {
                 student_id: studentId,
                 subject: selectedSubject,
                 score: parseInt(studentMarks.score),
@@ -66,7 +65,7 @@ const AddMarks = () => {
             });
             if (res.data.recorded) {
                 // Trigger Notification for the student
-                await axios.post(`${API_URL}/notification/send`, {
+                await api.post('/notification/send', {
                     recipient_role: 'student',
                     recipient_id: studentId,
                     message: `New marks posted for ${selectedSubject} (${examType})`,

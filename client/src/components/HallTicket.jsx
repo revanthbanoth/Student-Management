@@ -1,21 +1,22 @@
 import React, { useEffect, useState, useRef } from 'react';
-import axios from 'axios';
+import api from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useParams, useNavigate } from 'react-router-dom';
 import { BsPrinterFill, BsArrowLeft, BsDownload } from 'react-icons/bs';
 import { useReactToPrint } from 'react-to-print';
-import { API_URL } from '../config';
 import logo from '../assets/logo.png'; // Assuming logo exists
 
 const HallTicket = () => {
     const { examId } = useParams();
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [exam, setExam] = useState(null);
     const [student, setStudent] = useState(null);
     const [error, setError] = useState('');
     const componentRef = useRef();
 
     useEffect(() => {
-        const studentId = localStorage.getItem('userId');
+        const studentId = user?.id;
 
         if (!studentId) {
             setError('Please log in as a student to view your hall ticket.');
@@ -23,17 +24,17 @@ const HallTicket = () => {
         }
 
         // Fetch Exam Details with server-side release & block check
-        axios.get(`${API_URL}/exam/hallticket/${examId}/student/${studentId}`)
+        api.get(`/exam/hallticket/${examId}/student/${studentId}`)
             .then(res => setExam(res.data.exam))
             .catch(err => {
                 setError(err.response?.data?.message || 'Unable to load hall ticket.');
             });
 
         // Fetch Student Details
-        axios.get(`${API_URL}/student/student/${studentId}`)
+        api.get(`/student/student/${studentId}`)
             .then(res => setStudent(res.data))
             .catch(err => console.error(err));
-    }, [examId]);
+    }, [examId, user?.id]);
 
     const handlePrint = useReactToPrint({
         contentRef: componentRef,

@@ -1,5 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import ProtectedRoute from './components/ProtectedRoute';
 import ChooseUser from './components/ChooseUser';
 import Login from './components/Login';
 import AdminDashboard from './components/admin/AdminDashboard';
@@ -12,43 +14,77 @@ import StudentDashboard from './components/StudentDashboard';
 import TeacherDashboard from './components/TeacherDashboard';
 import AddTeacher from './components/admin/AddTeacher';
 import AddClass from './components/admin/AddClass';
-import StudentMarks from './components/StudentMarks'; // Don't forget to create/import this
+import StudentMarks from './components/StudentMarks';
 import ViewExams from './components/ViewExams';
 import ViewNotifications from './components/ViewNotifications';
 import AddMarks from './components/AddMarks';
 import ExaminationCell from './components/admin/ExaminationCell';
 import HallTicket from './components/HallTicket';
 
-
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<ChooseUser />} />
-        <Route path="/login/:role" element={<Login />} />
-        <Route path="/student/dashboard" element={<StudentDashboard />} />
-        <Route path="/student/marks" element={<StudentMarks />} />
-        <Route path="/student/exams" element={<ViewExams />} />
-        <Route path="/student/hallticket/:examId" element={<HallTicket />} />
-        <Route path="/student/notifications" element={<ViewNotifications />} />
-        <Route path="/teacher/dashboard" element={<TeacherDashboard />} />
-        <Route path="/teacher/exams" element={<ViewExams />} />
-        <Route path="/teacher/notifications" element={<ViewNotifications />} />
-        <Route path="/teacher/class/:classId/marks" element={<AddMarks />} />
-        <Route path="/dashboard" element={<AdminDashboard />}>
-          <Route index element={<DashboardHome />} />
-          <Route path="students" element={<Students />} />
-          <Route path="classes" element={<Classes />} />
-          <Route path="add-class" element={<AddClass />} />
-          <Route path="teachers" element={<Teachers />} />
-          <Route path="add-teacher" element={<AddTeacher />} />
-          <Route path="edit-teacher/:id" element={<AddTeacher />} />
-          <Route path="add-student" element={<AddStudent />} />
-          <Route path="edit-student/:id" element={<AddStudent />} />
-          <Route path="examination" element={<ExaminationCell />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<ChooseUser />} />
+          <Route path="/login/:role" element={<Login />} />
+
+          <Route
+            path="/student/dashboard"
+            element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>}
+          />
+          <Route
+            path="/student/marks"
+            element={<ProtectedRoute allowedRoles={['student']}><StudentMarks /></ProtectedRoute>}
+          />
+          <Route
+            path="/student/exams"
+            element={<ProtectedRoute allowedRoles={['student']}><ViewExams /></ProtectedRoute>}
+          />
+          <Route
+            path="/student/hallticket/:examId"
+            element={<ProtectedRoute allowedRoles={['student']}><HallTicket /></ProtectedRoute>}
+          />
+          <Route
+            path="/student/notifications"
+            element={<ProtectedRoute allowedRoles={['student']}><ViewNotifications /></ProtectedRoute>}
+          />
+
+          <Route
+            path="/teacher/dashboard"
+            element={<ProtectedRoute allowedRoles={['teacher']}><TeacherDashboard /></ProtectedRoute>}
+          />
+          <Route
+            path="/teacher/exams"
+            element={<ProtectedRoute allowedRoles={['teacher']}><ViewExams /></ProtectedRoute>}
+          />
+          <Route
+            path="/teacher/notifications"
+            element={<ProtectedRoute allowedRoles={['teacher']}><ViewNotifications /></ProtectedRoute>}
+          />
+          <Route
+            path="/teacher/class/:classId/marks"
+            element={<ProtectedRoute allowedRoles={['teacher']}><AddMarks /></ProtectedRoute>}
+          />
+
+          <Route
+            path="/dashboard"
+            element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>}
+          >
+            <Route index element={<DashboardHome />} />
+            <Route path="students" element={<Students />} />
+            <Route path="classes" element={<Classes />} />
+            <Route path="add-class" element={<AddClass />} />
+            <Route path="teachers" element={<Teachers />} />
+            <Route path="add-teacher" element={<AddTeacher />} />
+            <Route path="edit-teacher/:id" element={<AddTeacher />} />
+            <Route path="add-student" element={<AddStudent />} />
+            <Route path="edit-student/:id" element={<AddStudent />} />
+            <Route path="examination" element={<ExaminationCell />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 

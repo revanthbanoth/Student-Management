@@ -9,11 +9,14 @@ import {
     BsShieldLock
 } from 'react-icons/bs';
 
+import { useAuth } from '../../context/AuthContext';
+
 const Sidebar = () => {
     const navigate = useNavigate();
+    const { logout } = useAuth();
 
-    const handleLogout = () => {
-        // Clear any auth tokens here if implemented
+    const handleLogout = async () => {
+        await logout();
         navigate('/');
     };
 

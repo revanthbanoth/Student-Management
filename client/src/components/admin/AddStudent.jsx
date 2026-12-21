@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../api';
 import { useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../BackButton';
-import { API_URL } from '../../config';
 
 const AddStudent = () => {
     const [username, setUsername] = useState('');
@@ -24,7 +23,7 @@ const AddStudent = () => {
     const fetchStudent = async () => {
         try {
             // I will implement this route momentarily
-            const res = await axios.get(`${API_URL}/student/student/${id}`);
+            const res = await api.get(`/student/student/${id}`);
             const student = res.data;
             setUsername(student.username);
             setRoll(student.roll);
@@ -41,7 +40,7 @@ const AddStudent = () => {
     const handleSubmit = (e) => {
         e.preventDefault();
         if (id) {
-            axios.put(`${API_URL}/student/student/${id}`, {
+            api.put(`/student/student/${id}`, {
                 username,
                 roll,
                 grade,
@@ -57,7 +56,7 @@ const AddStudent = () => {
                 })
                 .catch(err => console.log(err));
         } else {
-            axios.post(`${API_URL}/student/register`, {
+            api.post('/student/register', {
                 username,
                 roll,
                 password,

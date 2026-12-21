@@ -1,33 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import logo from '../assets/logo.png';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { API_URL } from '../config';
+import api from '../api';
+import { useAuth } from '../context/AuthContext';
 import { BsPersonCircle, BsBellFill, BsFileEarmarkTextFill, BsCheckCircleFill, BsGenderMale, BsCalendarEventFill, BsTelephoneFill, BsEnvelopeFill } from 'react-icons/bs';
 
 const StudentDashboard = () => {
     const navigate = useNavigate();
+    const { user, logout } = useAuth();
     const [attendance, setAttendance] = useState([]);
     const [student, setStudent] = useState(null);
 
     useEffect(() => {
-        const studentId = localStorage.getItem('userId');
+        const studentId = user?.id;
         if (studentId) {
             // Fetch Student Details
-            axios.get(`${API_URL}/student/student/${studentId}`)
+            api.get(`/student/student/${studentId}`)
                 .then(res => setStudent(res.data))
                 .catch(err => console.log(err));
 
             // Fetch Attendance
-            axios.get(`${API_URL}/academic/attendance/${studentId}`)
+            api.get(`/academic/attendance/${studentId}`)
                 .then(res => setAttendance(res.data))
                 .catch(err => console.log(err));
         }
-    }, []);
+    }, [user?.id]);
 
-    const handleLogout = () => {
-        localStorage.removeItem('role');
-        localStorage.removeItem('userId');
+    const handleLogout = async () => {
+        await logout();
         navigate('/');
     };
 
@@ -36,10 +36,10 @@ const StudentDashboard = () => {
 
     useEffect(() => {
         const fetchNotifications = async () => {
-            const studentId = localStorage.getItem('userId');
+            const studentId = user?.id;
             if (studentId) {
                 try {
-                    const res = await axios.get(`${API_URL}/notification/user/student/${studentId}`);
+                    const res = await api.get(`/notification/user/student/${studentId}`);
                     const notifs = res.data;
                     setNotifications(notifs);
 
@@ -54,13 +54,13 @@ const StudentDashboard = () => {
             }
         };
         fetchNotifications();
-    }, []);
+    }, [user?.id]);
 
     const [showNotifications, setShowNotifications] = useState(false);
 
     const markAsRead = async (id) => {
         try {
-            await axios.put(`${API_URL}/notification/read/${id}`);
+            await api.put(`/notification/read/${id}`);
             setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
         } catch (err) { console.log(err); }
     };

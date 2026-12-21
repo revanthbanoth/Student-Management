@@ -1,21 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import BackButton from './BackButton';
-import { API_URL } from '../config';
 
 const StudentMarks = () => {
     const [marks, setMarks] = useState([]);
     const navigate = useNavigate();
+    const { user } = useAuth();
 
     useEffect(() => {
-        const studentId = localStorage.getItem('userId');
+        const studentId = user?.id;
         if (studentId) {
-            axios.get(`${API_URL}/academic/marks/${studentId}`)
+            api.get(`/academic/marks/${studentId}`)
                 .then(res => setMarks(res.data))
                 .catch(err => console.log(err));
         }
-    }, []);
+    }, [user?.id]);
 
     return (
         <div className="min-h-screen bg-gray-900 p-8 text-gray-100">

@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
-import { API_URL } from '../config';
+import api from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { BsArrowLeft, BsCalendarEvent, BsClock } from 'react-icons/bs';
 
 const ViewExams = () => {
     const [exams, setExams] = useState([]);
     const navigate = useNavigate();
-    const role = localStorage.getItem('role') || 'student';
+    const { user } = useAuth();
+    const role = user?.role || 'student';
 
     useEffect(() => {
-        axios.get(`${API_URL}/exam/all`)
+        api.get('/exam/all')
             .then(res => setExams(res.data))
             .catch(err => console.log(err));
     }, []);
@@ -53,7 +54,7 @@ const ViewExams = () => {
                                     {role === 'student' && (
                                         <>
                                             {exam.isReleased ? (
-                                                exam.blockedCandidates?.includes(localStorage.getItem('userId')) ? (
+                                                exam.blockedCandidates?.includes(user?.id) ? (
                                                     <div className="ml-auto text-right">
                                                         <span className="inline-block px-4 py-2 bg-red-900/40 border border-red-500/30 text-red-300 rounded-lg text-sm font-bold animate-pulse">
                                                             Access Blocked

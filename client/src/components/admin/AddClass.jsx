@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../api';
 import { useNavigate } from 'react-router-dom';
 import BackButton from '../BackButton';
-import { API_URL } from '../../config';
 
 const AddClass = () => {
     const [name, setName] = useState('');
@@ -14,14 +13,14 @@ const AddClass = () => {
 
     useEffect(() => {
         // Fetch teachers to assign to class
-        axios.get(`${API_URL}/teacher/teachers`)
+        api.get('/teacher/teachers')
             .then(res => setTeachers(res.data))
             .catch(err => console.log(err));
     }, []);
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        axios.post(`${API_URL}/class/create`, {
+        api.post('/class/create', {
             name, section, teacher_id
         })
             .then(res => {

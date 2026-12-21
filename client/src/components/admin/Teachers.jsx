@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import api from '../../api';
 import { Link } from 'react-router-dom';
 import BackButton from '../BackButton';
-import { API_URL } from '../../config';
 import { BsPlusCircle, BsPencilSquare, BsTrash } from 'react-icons/bs';
 
 const Teachers = () => {
@@ -13,7 +12,7 @@ const Teachers = () => {
     }, []);
 
     const fetchTeachers = () => {
-        axios.get(`${API_URL}/teacher/teachers`)
+        api.get('/teacher/teachers')
             .then(res => setTeachers(res.data))
             .catch(err => console.log(err));
     };
@@ -21,7 +20,7 @@ const Teachers = () => {
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this teacher?")) {
             try {
-                const res = await axios.delete(`${API_URL}/teacher/teacher/${id}`);
+                const res = await api.delete(`/teacher/teacher/${id}`);
                 if (res.data.deleted) {
                     fetchTeachers();
                 } else {

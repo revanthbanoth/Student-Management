@@ -1,0 +1,63 @@
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import api, { setCsrfToken } from '../api';
+
+const AuthContext = createContext(null);
+
+export const AuthProvider = ({ children }) => {
+    const [user, setUser] = useState(null);
+    const [loading, setLoading] = useState(true);
+
+    const checkSession = useCallback(async () => {
+        try {
+            const res = await api.get('/auth/me');
+            setUser(res.data.user);
+            if (res.data.csrfToken) {
+                setCsrfToken(res.data.csrfToken);
+            }
+        } catch {
+            setUser(null);
+            setCsrfToken(null);
+        } finally {
+            setLoading(false);
+        }
+    }, []);
+
+    useEffect(() => {
+        checkSession();
+    }, [checkSession]);
+
+    const login = async (username, password, role) => {
+        const res = await api.post('/auth/login', { username, password, role });
+        if (res.data.csrfToken) {
+            setCsrfToken(res.data.csrfToken);
+        }
+        const loggedInUser = {
+            id: res.data.id,
+            role: res.data.role,
+            username: res.data.username
+        };
+        setUser(loggedInUser);
+        return loggedInUser;
+    };
+
+    const logout = async () => {
+        try {
+            await api.post('/auth/logout');
+        } catch {
+            // Even if network fails, clear client state
+        } finally {
+            setUser(null);
+            setCsrfToken(null);
+            localStorage.removeItem('role');
+            localStorage.removeItem('userId');
+        }
+    };
+
+    return (
+        <AuthContext.Provider value={{ user, loading, login, logout, checkSession }}>
+            {children}
+        </AuthContext.Provider>
+    );
+};
+
+export const useAuth = () => useContext(AuthContext);

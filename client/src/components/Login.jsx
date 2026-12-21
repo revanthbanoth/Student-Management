@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
-import { API_URL } from '../config';
+import { useAuth } from '../context/AuthContext';
 
 const Login = () => {
     const { role } = useParams();
     const navigate = useNavigate();
+    const { login } = useAuth();
     const [username, setUsername] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
@@ -15,25 +15,16 @@ const Login = () => {
         setError('');
 
         try {
-            const res = await axios.post(`${API_URL}/auth/login`, {
-                username,
-                password,
-                role
-            });
+            const user = await login(username, password, role);
 
-            if (res.data.login) {
-                localStorage.setItem('role', role);
-                if (role === 'admin') {
-                    navigate('/dashboard');
-                } else if (role === 'student') {
-                    localStorage.setItem('userId', res.data.id);
-                    navigate('/student/dashboard');
-                } else if (role === 'teacher') {
-                    localStorage.setItem('userId', res.data.id);
-                    navigate('/teacher/dashboard');
-                }
+            if (user?.role === 'admin') {
+                navigate('/dashboard');
+            } else if (user?.role === 'student') {
+                navigate('/student/dashboard');
+            } else if (user?.role === 'teacher') {
+                navigate('/teacher/dashboard');
             } else {
-                setError("Login failed. Please check your credentials."); // More specific error fallback
+                setError("Login failed. Please check your credentials.");
             }
         } catch (err) {
             console.error(err);

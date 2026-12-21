@@ -1,8 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import axios from 'axios';
+import api from '../../api';
 import { Link } from 'react-router-dom';
 import BackButton from '../BackButton';
-import { API_URL } from '../../config';
 import { BsPlusCircle, BsPencilSquare, BsTrash, BsPersonWorkspace } from 'react-icons/bs';
 
 const Students = () => {
@@ -20,8 +19,8 @@ const Students = () => {
             setLoading(true);
             try {
                 const [studentsRes, classesRes] = await Promise.all([
-                    axios.get(`${API_URL}/student/students`),
-                    axios.get(`${API_URL}/class/classes`)
+                    api.get('/student/students'),
+                    api.get('/class/classes')
                 ]);
                 setAllStudents(Array.isArray(studentsRes.data) ? studentsRes.data : []);
                 setClasses(Array.isArray(classesRes.data) ? classesRes.data : []);
@@ -78,7 +77,7 @@ const Students = () => {
     const handleDelete = async (id) => {
         if (window.confirm("Are you sure you want to delete this student?")) {
             try {
-                const res = await axios.delete(`${API_URL}/student/student/${id}`);
+                const res = await api.delete(`/student/student/${id}`);
                 if (res.data.deleted) {
                     setAllStudents(prev => prev.filter(s => s._id !== id));
                 } else {

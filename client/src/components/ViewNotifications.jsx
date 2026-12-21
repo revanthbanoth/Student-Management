@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
-import { API_URL } from '../config';
+import api from '../api';
+import { useAuth } from '../context/AuthContext';
 import { useNavigate } from 'react-router-dom';
 import { BsArrowLeft, BsBellFill, BsCheckCircleFill, BsClock, BsFileEarmarkText } from 'react-icons/bs';
 
@@ -8,12 +8,13 @@ const ViewNotifications = () => {
     const [notifications, setNotifications] = useState([]);
     const [selectedNotification, setSelectedNotification] = useState(null);
     const navigate = useNavigate();
-    const role = localStorage.getItem('role') || (localStorage.getItem('userId') && window.location.pathname.includes('teacher') ? 'teacher' : 'student');
-    const userId = localStorage.getItem('userId');
+    const { user } = useAuth();
+    const role = user?.role;
+    const userId = user?.id;
 
     useEffect(() => {
         if (userId && role) {
-            axios.get(`${API_URL}/notification/user/${role}/${userId}`)
+            api.get(`/notification/user/${role}/${userId}`)
                 .then(res => setNotifications(res.data))
                 .catch(err => console.log(err));
         }
@@ -23,7 +24,7 @@ const ViewNotifications = () => {
         setSelectedNotification(notification);
         if (!notification.isRead) {
             try {
-                await axios.put(`${API_URL}/notification/read/${notification._id}`);
+                await api.put(`/notification/read/${notification._id}`);
                 setNotifications(prev => prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n));
             } catch (err) {
                 console.error(err);
