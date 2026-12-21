@@ -1,15 +1,18 @@
 const express = require('express');
-const router = express.Router();
 const Student = require('../models/Student');
 const Teacher = require('../models/Teacher');
-const Admin = require('../models/Admin');
 const Class = require('../models/Class');
+const { requireAuth, requireRole } = require('../middleware/auth');
 
-router.get('/stats', async (req, res) => {
+const router = express.Router();
+
+router.get('/stats', requireAuth, requireRole('admin'), async (req, res, next) => {
     try {
-        const studentCount = await Student.countDocuments();
-        const teacherCount = await Teacher.countDocuments();
-        const classCount = await Class.countDocuments();
+        const [studentCount, teacherCount, classCount] = await Promise.all([
+            Student.countDocuments(),
+            Teacher.countDocuments(),
+            Class.countDocuments()
+        ]);
 
         return res.json({
             students: studentCount,
@@ -17,7 +20,7 @@ router.get('/stats', async (req, res) => {
             classes: classCount
         });
     } catch (err) {
-        return res.status(500).json({ message: "Error fetching stats" });
+        return next(err);
     }
 });
 

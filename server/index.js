@@ -1,18 +1,20 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
 const dotenv = require('dotenv');
-const path = require('path');
-const fs = require('fs');
-const router = require('./routes/router');
-const Admin = require('./models/Admin');
 
 dotenv.config();
+
+const router = require('./routes/router');
+const { csrfProtection } = require('./middleware/csrf');
+const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
-// Trust Render/reverse proxy so req.protocol reflects https
+// Trust Render/reverse proxy so secure cookies and req.protocol reflect https
 app.set('trust proxy', 1);
 
 let loggedFirstRequest = false;
@@ -24,7 +26,7 @@ app.use((req, res, next) => {
     next();
 });
 
-// Fast health and root endpoints before body parsing / CORS / route mounts
+// Fast health and root endpoints before auth/CORS/body parsing
 app.get('/', (req, res) => {
     res.status(200).send('Welcome to the Student Management System API');
 });
@@ -36,12 +38,32 @@ app.get('/health', (req, res) => {
     });
 });
 
-app.use(express.json());
-app.use(cors({
-    origin: process.env.CLIENT_URL
-        ? process.env.CLIENT_URL.split(',').map((url) => url.trim().replace(/\/+$/, ''))
-        : '*'
+// Security headers
+app.use(helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' }
 }));
+
+// Strict CORS with credentials for HTTP-only cookies
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+    .split(',')
+    .map((url) => url.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+app.use(cors({
+    origin: (origin, callback) => {
+        // Allow server-to-server / curl requests with no Origin header
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.includes(origin)) return callback(null, true);
+        const err = new Error(`Origin ${origin} is not allowed by CORS`);
+        err.statusCode = 403;
+        return callback(err);
+    },
+    credentials: true
+}));
+
+app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+app.use(csrfProtection);
 
 // Routes
 app.use('/auth', router);
@@ -53,39 +75,29 @@ app.use('/academic', require('./routes/academic'));
 app.use('/notification', require('./routes/notification'));
 app.use('/exam', require('./routes/exam'));
 
-// Serve uploads
-const uploadsDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-}
-app.use('/uploads', express.static(uploadsDir));
+// 404 & central error handling
+app.use(notFoundHandler);
+app.use(errorHandler);
 
-// Database Connection
+// Database Connection (no default admin auto-seeding — use server/scripts/createAdmin.js)
 if (!process.env.MONGO_URI) {
     console.error('MONGO_URI environment variable is not set.');
 } else {
     mongoose.connect(process.env.MONGO_URI)
-        .then(async () => {
-            console.log('Connected to MongoDB');
-
-            // Seed Admin if not exists
-            const adminCount = await Admin.countDocuments();
-            if (adminCount === 0) {
-                const newAdmin = new Admin({
-                    username: 'admin',
-                    password: 'admin123'
-                });
-                await newAdmin.save();
-                console.log("Default Admin Created: admin / admin123");
-            }
+        .then(() => {
+            console.log(`Connected to MongoDB (${mongoose.connection.name})`);
         })
-        .catch(err => console.error('MongoDB connection error:', err));
+        .catch((err) => console.error('MongoDB connection error:', err));
 }
 
-const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on port ${PORT}`);
-});
+if (require.main === module) {
+    const server = app.listen(PORT, '0.0.0.0', () => {
+        console.log(`Server running on port ${PORT}`);
+    });
 
-// Recommended by Render to prevent 502s with the load balancer keep-alive timeout
-server.keepAliveTimeout = 120000;
-server.headersTimeout = 120000;
+    // Recommended by Render to prevent 502s with the load balancer keep-alive timeout
+    server.keepAliveTimeout = 120000;
+    server.headersTimeout = 120000;
+}
+
+module.exports = app;
