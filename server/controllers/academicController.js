@@ -3,6 +3,7 @@ const Mark = require('../models/Mark');
 const Class = require('../models/Class');
 const Student = require('../models/Student');
 const Notification = require('../models/Notification');
+const Timetable = require('../models/Timetable');
 const {
     activeFilter,
     isTeacherAssignedToClass,
@@ -263,10 +264,81 @@ const getClassAnalytics = async (req, res, next) => {
     }
 };
 
+const getStudentAttendanceSummary = async (req, res, next) => {
+    try {
+        const { studentId } = req.params;
+        if (req.user.role === 'student' && req.user.id !== studentId) {
+            return res.status(403).json({ message: 'You can only view your own attendance.' });
+        }
+        const student = await Student.findOne(activeFilter({ _id: studentId }));
+        if (!student) return res.status(404).json({ message: 'Student not found' });
+
+        if (req.user.role === 'teacher') {
+            const { assigned } = await isTeacherAssignedToStudent(req.user.id, studentId);
+            if (!assigned) return res.status(403).json({ message: 'You are not assigned to this student\'s class.' });
+        }
+
+        const [records, timetable] = await Promise.all([
+            Attendance.find({ student_id: studentId }).sort({ date: -1 }),
+            student.class_id
+                ? Timetable.find(activeFilter({ class_id: student.class_id })).populate('subject_id', 'name code')
+                : []
+        ]);
+
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const ttMap = new Map();
+        timetable.forEach((t) => ttMap.set(`${t.dayOfWeek}-${t.period}`, t.subject_id?.name || `Period ${t.period}`));
+
+        let overallPresent = 0;
+        let overallTotal = 0;
+        const monthlyMap = new Map();
+        const subjectMap = new Map();
+
+        for (const rec of records) {
+            const dt = new Date(rec.date);
+            const monthKey = dt.toISOString().slice(0, 7);
+            const dayName = dayNames[dt.getUTCDay()];
+            const mStat = monthlyMap.get(monthKey) || { month: monthKey, present: 0, total: 0 };
+
+            if (rec.periods) {
+                for (let p = 1; p <= 6; p++) {
+                    const status = rec.periods[`period${p}`];
+                    if (status !== 'Present' && status !== 'Absent') continue;
+
+                    const subjectName = ttMap.get(`${dayName}-${p}`) || `Period ${p}`;
+                    const sStat = subjectMap.get(subjectName) || { subject: subjectName, present: 0, total: 0 };
+
+                    overallTotal++;
+                    mStat.total++;
+                    sStat.total++;
+                    if (status === 'Present') {
+                        overallPresent++;
+                        mStat.present++;
+                        sStat.present++;
+                    }
+                    subjectMap.set(subjectName, sStat);
+                }
+            }
+            monthlyMap.set(monthKey, mStat);
+        }
+
+        const toPct = (p, t) => (t > 0 ? Number(((p / t) * 100).toFixed(1)) : 0);
+
+        return res.json({
+            overall: { present: overallPresent, total: overallTotal, percentage: toPct(overallPresent, overallTotal) },
+            byMonth: Array.from(monthlyMap.values()).map((m) => ({ ...m, percentage: toPct(m.present, m.total) })),
+            bySubject: Array.from(subjectMap.values()).map((s) => ({ ...s, percentage: toPct(s.present, s.total) }))
+        });
+    } catch (err) {
+        return next(err);
+    }
+};
+
 module.exports = {
     saveAttendance,
     saveBulkAttendance,
     getStudentAttendance,
+    getStudentAttendanceSummary,
     getClassAttendance,
     saveMark,
     saveBulkMarks,

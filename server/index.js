@@ -80,6 +80,8 @@ app.use('/assignment', require('./routes/assignment'));
 app.use('/audit', require('./routes/audit'));
 app.use('/homework', require('./routes/homework'));
 app.use('/timetable', require('./routes/timetable'));
+app.use('/settings', require('./routes/settings'));
+app.use('/leave', require('./routes/leave'));
 
 // 404 & central error handling
 app.use(notFoundHandler);

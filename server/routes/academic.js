@@ -9,6 +9,7 @@ router.use(requireAuth);
 
 router.post('/attendance', requireRole('admin', 'teacher'), validateBody(attendanceSchema), academicController.saveAttendance);
 router.post('/attendance/bulk', requireRole('admin', 'teacher'), validateBody(bulkAttendanceSchema), academicController.saveBulkAttendance);
+router.get('/attendance/:studentId/summary', requireRole('admin', 'teacher', 'student'), academicController.getStudentAttendanceSummary);
 router.get('/attendance/:studentId', requireRole('admin', 'teacher', 'student'), academicController.getStudentAttendance);
 router.get('/attendance/class/:classId/date/:date', requireRole('admin', 'teacher'), academicController.getClassAttendance);
 router.post('/mark', requireRole('admin', 'teacher'), validateBody(markSchema), academicController.saveMark);

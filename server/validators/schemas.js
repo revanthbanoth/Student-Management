@@ -181,6 +181,25 @@ const homeworkSchema = z.object({
     dueDate: z.string().trim().min(1)
 });
 
+const schoolSettingsSchema = z.object({
+    schoolName: z.string().trim().min(1).max(150),
+    subtitle: z.string().trim().max(200).optional(),
+    address: z.string().trim().max(300).optional(),
+    logoUrl: z.string().trim().optional(),
+    examCentre: z.string().trim().max(200).optional()
+});
+
+const leaveRequestSchema = z.object({
+    fromDate: z.string().trim().min(1),
+    toDate: z.string().trim().min(1),
+    reason: z.string().trim().min(3).max(1000)
+});
+
+const reviewLeaveSchema = z.object({
+    status: z.enum(['Approved', 'Rejected']),
+    reviewNote: z.string().trim().max(500).optional()
+});
+
 module.exports = {
     loginSchema,
     registerStudentSchema,
@@ -201,5 +220,8 @@ module.exports = {
     bulkAttendanceSchema,
     bulkMarksSchema,
     timetableSchema,
-    homeworkSchema
+    homeworkSchema,
+    schoolSettingsSchema,
+    leaveRequestSchema,
+    reviewLeaveSchema
 };
