@@ -7,6 +7,8 @@ const ALLOWED_MIME_TYPES = new Set([
     'application/pdf'
 ]);
 
+const ALLOWED_SPREADSHEET_EXT = /\.(csv|xlsx|xls)$/i;
+
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const upload = multer({
@@ -22,4 +24,17 @@ const upload = multer({
     }
 });
 
-module.exports = { upload };
+const spreadsheetUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_FILE_SIZE_BYTES },
+    fileFilter: (req, file, cb) => {
+        if (!ALLOWED_SPREADSHEET_EXT.test(file.originalname || '')) {
+            const err = new Error('Only CSV, XLS, and XLSX files are allowed.');
+            err.statusCode = 400;
+            return cb(err);
+        }
+        return cb(null, true);
+    }
+});
+
+module.exports = { upload, spreadsheetUpload };

@@ -37,7 +37,32 @@ const registerTeacher = async (req, res, next) => {
 
 const listTeachers = async (req, res, next) => {
     try {
-        const teachers = await Teacher.find(activeFilter());
+        const { search, subject, page, limit } = req.query;
+        const filter = activeFilter();
+        if (subject) filter.subject = new RegExp(subject.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        if (search && search.trim()) {
+            const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            filter.$or = [{ username: regex }, { email: regex }, { subject: regex }, { contact: regex }];
+        }
+
+        if (page || limit) {
+            const pageNum = Math.max(Number(page) || 1, 1);
+            const limitNum = Math.min(Math.max(Number(limit) || 20, 1), 200);
+            const skip = (pageNum - 1) * limitNum;
+            const [teachers, total] = await Promise.all([
+                Teacher.find(filter).sort({ username: 1 }).skip(skip).limit(limitNum),
+                Teacher.countDocuments(filter)
+            ]);
+            return res.json({
+                teachers,
+                total,
+                page: pageNum,
+                limit: limitNum,
+                totalPages: Math.max(Math.ceil(total / limitNum), 1)
+            });
+        }
+
+        const teachers = await Teacher.find(filter).sort({ username: 1 });
         return res.json(teachers);
     } catch (err) {
         return next(err);
@@ -84,6 +109,29 @@ const updateTeacher = async (req, res, next) => {
     }
 };
 
+const resetTeacherPassword = async (req, res, next) => {
+    try {
+        const hashedPassword = await bcrypt.hash(req.body.newPassword, 12);
+        const teacher = await Teacher.findOneAndUpdate(
+            activeFilter({ _id: req.params.id }),
+            { password: hashedPassword },
+            { new: true }
+        );
+        if (!teacher) {
+            return res.status(404).json({ message: 'Teacher not found' });
+        }
+        await logAudit(req, {
+            action: 'RESET_PASSWORD',
+            entityType: 'Teacher',
+            entityId: teacher._id,
+            details: { username: teacher.username }
+        });
+        return res.json({ reset: true, message: 'Password reset successfully.' });
+    } catch (err) {
+        return next(err);
+    }
+};
+
 const deleteTeacher = async (req, res, next) => {
     try {
         const deleted = await Teacher.findOneAndUpdate(
@@ -113,5 +161,6 @@ module.exports = {
     listTeachers,
     getTeacherById,
     updateTeacher,
+    resetTeacherPassword,
     deleteTeacher
 };

@@ -1,9 +1,30 @@
 const bcrypt = require('bcryptjs');
+const XLSX = require('xlsx');
+const PDFDocument = require('pdfkit');
+
 const Student = require('../models/Student');
 const Class = require('../models/Class');
 const Notification = require('../models/Notification');
+const { registerStudentSchema } = require('../validators/schemas');
 const { activeFilter, resolveClassForStudent } = require('../services/accessService');
 const { logAudit } = require('../services/auditService');
+
+const buildStudentFilter = ({ search, grade, section, status }) => {
+    const filter = activeFilter();
+    if (grade) filter.grade = grade;
+    if (section) filter.section = section;
+    if (status) filter.status = status;
+    if (search && search.trim()) {
+        const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [
+            { username: regex },
+            { roll: regex },
+            { admissionNumber: regex },
+            { email: regex }
+        ];
+    }
+    return filter;
+};
 
 const listByGrade = async (req, res, next) => {
     try {
@@ -87,7 +108,35 @@ const registerStudent = async (req, res, next) => {
 
 const listAllStudents = async (req, res, next) => {
     try {
-        const students = await Student.find(activeFilter()).populate('class_id', 'name section');
+        const { search, grade, section, status, page, limit } = req.query;
+        const filter = buildStudentFilter({ search, grade, section, status });
+
+        if (page || limit) {
+            const pageNum = Math.max(Number(page) || 1, 1);
+            const limitNum = Math.min(Math.max(Number(limit) || 20, 1), 200);
+            const skip = (pageNum - 1) * limitNum;
+
+            const [students, total] = await Promise.all([
+                Student.find(filter)
+                    .populate('class_id', 'name section')
+                    .sort({ grade: 1, section: 1, roll: 1 })
+                    .skip(skip)
+                    .limit(limitNum),
+                Student.countDocuments(filter)
+            ]);
+
+            return res.json({
+                students,
+                total,
+                page: pageNum,
+                limit: limitNum,
+                totalPages: Math.max(Math.ceil(total / limitNum), 1)
+            });
+        }
+
+        const students = await Student.find(filter)
+            .populate('class_id', 'name section')
+            .sort({ grade: 1, section: 1, roll: 1 });
         return res.json(students);
     } catch (err) {
         return next(err);
@@ -151,6 +200,83 @@ const updateStudent = async (req, res, next) => {
     }
 };
 
+const resetStudentPassword = async (req, res, next) => {
+    try {
+        const { newPassword } = req.body;
+        const hashedPassword = await bcrypt.hash(newPassword, 12);
+        const student = await Student.findOneAndUpdate(
+            activeFilter({ _id: req.params.id }),
+            { password: hashedPassword },
+            { new: true }
+        );
+        if (!student) {
+            return res.status(404).json({ message: 'Student not found' });
+        }
+        await logAudit(req, {
+            action: 'RESET_PASSWORD',
+            entityType: 'Student',
+            entityId: student._id,
+            details: { username: student.username, roll: student.roll }
+        });
+        return res.json({ reset: true, message: 'Password reset successfully.' });
+    } catch (err) {
+        return next(err);
+    }
+};
+
+const promoteStudents = async (req, res, next) => {
+    try {
+        const { studentIds, targetClassId, targetGrade, targetSection, graduate = false } = req.body;
+
+        if (graduate) {
+            const result = await Student.updateMany(
+                activeFilter({ _id: { $in: studentIds } }),
+                { $set: { status: 'Graduated' } }
+            );
+            await logAudit(req, {
+                action: 'GRADUATE',
+                entityType: 'Student',
+                details: { count: result.modifiedCount, studentIds }
+            });
+            return res.json({ promoted: true, count: result.modifiedCount });
+        }
+
+        const matchedClass = await resolveClassForStudent({
+            class_id: targetClassId,
+            grade: targetGrade,
+            section: targetSection
+        });
+        const newGrade = matchedClass ? matchedClass.name : targetGrade;
+        const newSection = matchedClass ? matchedClass.section : targetSection;
+
+        if (!newGrade || !newSection) {
+            return res.status(400).json({ message: 'Target class (grade and section) is required for promotion.' });
+        }
+
+        const result = await Student.updateMany(
+            activeFilter({ _id: { $in: studentIds } }),
+            {
+                $set: {
+                    class_id: matchedClass ? matchedClass._id : null,
+                    grade: newGrade,
+                    section: newSection,
+                    status: 'Active'
+                }
+            }
+        );
+
+        await logAudit(req, {
+            action: 'PROMOTE',
+            entityType: 'Student',
+            details: { count: result.modifiedCount, targetGrade: newGrade, targetSection: newSection }
+        });
+
+        return res.json({ promoted: true, count: result.modifiedCount });
+    } catch (err) {
+        return next(err);
+    }
+};
+
 const deleteStudent = async (req, res, next) => {
     try {
         const deletedStudent = await Student.findOneAndUpdate(
@@ -175,6 +301,202 @@ const deleteStudent = async (req, res, next) => {
     }
 };
 
+const importPreview = async (req, res, next) => {
+    try {
+        if (!req.file) {
+            return res.status(400).json({ message: 'Please upload a CSV or Excel file.' });
+        }
+
+        const workbook = XLSX.read(req.file.buffer, { type: 'buffer' });
+        const sheetName = workbook.SheetNames[0];
+        const rawRows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+
+        if (rawRows.length === 0) {
+            return res.status(400).json({ message: 'The uploaded file has no data rows.' });
+        }
+
+        const existingStudents = await Student.find({}).select('username roll');
+        const existingRolls = new Set(existingStudents.map((s) => String(s.roll).toLowerCase()));
+        const existingUsernames = new Set(existingStudents.map((s) => String(s.username).toLowerCase()));
+        const seenRolls = new Set();
+        const seenUsernames = new Set();
+
+        const validRows = [];
+        const errors = [];
+
+        rawRows.forEach((raw, idx) => {
+            const rowNum = idx + 2; // Header is row 1
+            const candidate = {
+                username: String(raw.username || raw.Username || raw.name || raw.Name || '').trim(),
+                roll: String(raw.roll || raw.Roll || raw.rollNo || '').trim(),
+                password: String(raw.password || raw.Password || 'Welcome@123'),
+                grade: String(raw.grade || raw.Grade || raw.class || '').trim(),
+                section: String(raw.section || raw.Section || '').trim(),
+                gender: String(raw.gender || raw.Gender || '').trim(),
+                contact: String(raw.contact || raw.Contact || '').trim(),
+                email: String(raw.email || raw.Email || '').trim(),
+                address: String(raw.address || raw.Address || '').trim()
+            };
+
+            const parsed = registerStudentSchema.safeParse(candidate);
+            if (!parsed.success) {
+                errors.push({
+                    row: rowNum,
+                    roll: candidate.roll,
+                    error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+                });
+                return;
+            }
+
+            const rKey = candidate.roll.toLowerCase();
+            const uKey = candidate.username.toLowerCase();
+            if (existingRolls.has(rKey) || seenRolls.has(rKey)) {
+                errors.push({ row: rowNum, roll: candidate.roll, error: `Duplicate roll number "${candidate.roll}"` });
+                return;
+            }
+            if (existingUsernames.has(uKey) || seenUsernames.has(uKey)) {
+                errors.push({ row: rowNum, roll: candidate.roll, error: `Duplicate username "${candidate.username}"` });
+                return;
+            }
+
+            seenRolls.add(rKey);
+            seenUsernames.add(uKey);
+            validRows.push({ row: rowNum, data: parsed.data });
+        });
+
+        return res.json({
+            totalRows: rawRows.length,
+            validCount: validRows.length,
+            errorCount: errors.length,
+            validRows,
+            errors
+        });
+    } catch (err) {
+        return next(err);
+    }
+};
+
+const importCommit = async (req, res, next) => {
+    try {
+        const rows = Array.isArray(req.body?.rows) ? req.body.rows : [];
+        if (rows.length === 0) {
+            return res.status(400).json({ message: 'No valid rows provided to import.' });
+        }
+
+        const classes = await Class.find(activeFilter());
+        const classMap = new Map(classes.map((c) => [`${c.name}::${c.section}`, c._id]));
+
+        let imported = 0;
+        const skipped = [];
+
+        for (const item of rows) {
+            const payload = item.data || item;
+            const parsed = registerStudentSchema.safeParse(payload);
+            if (!parsed.success) {
+                skipped.push({ roll: payload?.roll || '?', reason: 'Validation failed' });
+                continue;
+            }
+            const data = parsed.data;
+            const exists = await Student.findOne({ $or: [{ roll: data.roll }, { username: data.username }] });
+            if (exists) {
+                skipped.push({ roll: data.roll, reason: 'Already exists' });
+                continue;
+            }
+            const hashedPassword = await bcrypt.hash(data.password, 12);
+            const matchedClassId = classMap.get(`${data.grade}::${data.section}`) || null;
+            await Student.create({
+                ...data,
+                password: hashedPassword,
+                class_id: matchedClassId
+            });
+            imported++;
+        }
+
+        await logAudit(req, {
+            action: 'BULK_IMPORT',
+            entityType: 'Student',
+            details: { imported, skippedCount: skipped.length }
+        });
+
+        return res.status(201).json({ imported, skipped });
+    } catch (err) {
+        return next(err);
+    }
+};
+
+const exportExcel = async (req, res, next) => {
+    try {
+        const filter = buildStudentFilter(req.query);
+        const students = await Student.find(filter).sort({ grade: 1, section: 1, roll: 1 });
+        const rows = students.map((s) => ({
+            Roll: s.roll,
+            Username: s.username,
+            Grade: s.grade,
+            Section: s.section || '',
+            Gender: s.gender,
+            Status: s.status || 'Active',
+            Contact: s.contact || '',
+            Email: s.email || '',
+            Address: s.address || '',
+            AdmissionNo: s.admissionNumber || ''
+        }));
+
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Students');
+        const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', 'attachment; filename="students.xlsx"');
+        return res.send(buffer);
+    } catch (err) {
+        return next(err);
+    }
+};
+
+const exportPdf = async (req, res, next) => {
+    try {
+        const filter = buildStudentFilter(req.query);
+        const students = await Student.find(filter).sort({ grade: 1, section: 1, roll: 1 });
+
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', 'attachment; filename="students.pdf"');
+
+        const doc = new PDFDocument({ margin: 40, size: 'A4' });
+        doc.pipe(res);
+
+        doc.fontSize(18).text('Student Directory', { align: 'center' });
+        doc.fontSize(10).text(`Generated: ${new Date().toLocaleDateString()} | Total Students: ${students.length}`, { align: 'center' });
+        doc.moveDown(1.5);
+
+        doc.fontSize(10).font('Helvetica-Bold');
+        doc.text('Roll', 40, doc.y, { continued: true, width: 70 });
+        doc.text('Name', 110, doc.y - 12, { continued: true, width: 140 });
+        doc.text('Class', 250, doc.y - 12, { continued: true, width: 80 });
+        doc.text('Gender', 330, doc.y - 12, { continued: true, width: 70 });
+        doc.text('Status', 400, doc.y - 12, { width: 100 });
+        doc.moveDown(0.5);
+        doc.moveTo(40, doc.y).lineTo(550, doc.y).stroke();
+        doc.moveDown(0.5);
+
+        doc.font('Helvetica').fontSize(9);
+        for (const s of students) {
+            if (doc.y > 760) doc.addPage();
+            const y = doc.y;
+            doc.text(s.roll || '-', 40, y, { width: 70 });
+            doc.text(s.username || '-', 110, y, { width: 140 });
+            doc.text(`${s.grade || ''}-${s.section || ''}`, 250, y, { width: 80 });
+            doc.text(s.gender || '-', 330, y, { width: 70 });
+            doc.text(s.status || 'Active', 400, y, { width: 100 });
+            doc.moveDown(0.6);
+        }
+
+        doc.end();
+    } catch (err) {
+        return next(err);
+    }
+};
+
 module.exports = {
     listByGrade,
     listByGradeAndSection,
@@ -182,5 +504,11 @@ module.exports = {
     listAllStudents,
     getStudentById,
     updateStudent,
-    deleteStudent
+    resetStudentPassword,
+    promoteStudents,
+    deleteStudent,
+    importPreview,
+    importCommit,
+    exportExcel,
+    exportPdf
 };

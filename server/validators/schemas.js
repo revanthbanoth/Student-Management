@@ -129,6 +129,18 @@ const assignmentSchema = z.object({
     academicYear_id: z.string().trim().min(1)
 });
 
+const resetPasswordSchema = z.object({
+    newPassword: z.string().min(6, 'Password must be at least 6 characters')
+});
+
+const promoteStudentsSchema = z.object({
+    studentIds: z.array(z.string().trim().min(1)).min(1, 'Select at least one student'),
+    targetClassId: z.string().trim().optional().nullable(),
+    targetGrade: z.string().trim().optional(),
+    targetSection: z.string().trim().optional(),
+    graduate: z.boolean().optional()
+});
+
 module.exports = {
     loginSchema,
     registerStudentSchema,
@@ -143,5 +155,7 @@ module.exports = {
     sendNotificationSchema,
     academicYearSchema,
     subjectSchema,
-    assignmentSchema
+    assignmentSchema,
+    resetPasswordSchema,
+    promoteStudentsSchema
 };
