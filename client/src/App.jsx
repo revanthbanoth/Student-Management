@@ -23,6 +23,10 @@ import AcademicYears from './components/admin/AcademicYears';
 import Subjects from './components/admin/Subjects';
 import Assignments from './components/admin/Assignments';
 import PromoteStudents from './components/admin/PromoteStudents';
+import Fees from './components/admin/Fees';
+import ChangePassword from './components/ChangePassword';
+import ForgotPassword from './components/ForgotPassword';
+import ResetPassword from './components/ResetPassword';
 import HallTicket from './components/HallTicket';
 
 function App() {
@@ -32,6 +36,12 @@ function App() {
         <Routes>
           <Route path="/" element={<ChooseUser />} />
           <Route path="/login/:role" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route
+            path="/change-password"
+            element={<ProtectedRoute allowedRoles={['admin', 'teacher', 'student']}><ChangePassword /></ProtectedRoute>}
+          />
 
           <Route
             path="/student/dashboard"
@@ -89,6 +99,7 @@ function App() {
             <Route path="subjects" element={<Subjects />} />
             <Route path="assignments" element={<Assignments />} />
             <Route path="promote" element={<PromoteStudents />} />
+            <Route path="fees" element={<Fees />} />
           </Route>
         </Routes>
       </BrowserRouter>

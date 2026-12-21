@@ -110,9 +110,12 @@ const Login = () => {
                         </button>
                     </form>
 
-                    <div className="mt-6 text-center">
-                        <button onClick={() => navigate('/')} className="text-sm text-gray-400 hover:text-blue-400 hover:underline transition">
+                    <div className="mt-6 flex items-center justify-between text-sm">
+                        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-blue-400 hover:underline transition">
                             &larr; Back to Role Selection
+                        </button>
+                        <button onClick={() => navigate('/forgot-password')} className="text-blue-400 hover:text-blue-300 hover:underline transition">
+                            Forgot password?
                         </button>
                     </div>
                 </div>

@@ -83,6 +83,12 @@ const Sidebar = () => {
                             <span className="font-medium">Promote Students</span>
                         </Link>
                     </li>
+                    <li>
+                        <Link to="/dashboard/fees" className="flex items-center px-4 py-3 rounded-xl text-gray-400 hover:text-white hover:bg-slate-800 transition-all duration-300">
+                            <BsFileText className="mr-3 text-xl" />
+                            <span className="font-medium">Fees & Receipts</span>
+                        </Link>
+                    </li>
                 </ul>
             </nav>
 

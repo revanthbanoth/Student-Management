@@ -21,6 +21,7 @@ const StudentDashboard = () => {
     const [timetable, setTimetable] = useState([]);
     const [homework, setHomework] = useState([]);
     const [leaves, setLeaves] = useState([]);
+    const [fees, setFees] = useState(null);
     const [leaveForm, setLeaveForm] = useState({ fromDate: '', toDate: '', reason: '' });
     const [notifications, setNotifications] = useState([]);
     const [feedback, setFeedback] = useState({ type: '', text: '' });
@@ -42,6 +43,7 @@ const StudentDashboard = () => {
         api.get(`/academic/attendance/${studentId}`).then((r) => setAttendance(r.data)).catch(() => {});
         api.get(`/academic/attendance/${studentId}/summary`).then((r) => setSummary(r.data)).catch(() => {});
         api.get(`/homework/student/${studentId}`).then((r) => setHomework(r.data)).catch(() => {});
+        api.get(`/fee/student/${studentId}`).then((r) => setFees(r.data)).catch(() => {});
         api.get(`/notification/user/student/${studentId}`).then((r) => setNotifications(r.data)).catch(() => {});
         loadLeaves();
     }, [studentId, loadLeaves]);
@@ -57,6 +59,16 @@ const StudentDashboard = () => {
         } catch (err) {
             setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to submit leave request.' });
         }
+    };
+
+    const downloadReceipt = async (paymentId, receiptNumber) => {
+        const res = await api.get(`/fee/receipt/${paymentId}`, { responseType: 'blob' });
+        const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${receiptNumber}.pdf`;
+        a.click();
+        window.URL.revokeObjectURL(url);
     };
 
     const handleLogout = async () => {
@@ -126,7 +138,7 @@ const StudentDashboard = () => {
 
                 {/* Tabs */}
                 <div className="flex flex-wrap gap-2 border-b border-gray-800 pb-3">
-                    {['overview', 'attendance', 'timetable', 'homework', 'leaves'].map((tab) => (
+                    {['overview', 'attendance', 'timetable', 'homework', 'leaves', 'fees'].map((tab) => (
                         <button
                             key={tab}
                             onClick={() => setActiveTab(tab)}
@@ -244,6 +256,34 @@ const StudentDashboard = () => {
                             </div>
                         ))}
                         {homework.length === 0 && <div className="bg-gray-800 border border-gray-700 rounded-xl p-8 text-center text-gray-500">No homework assigned yet.</div>}
+                    </div>
+                )}
+
+                {activeTab === 'fees' && (
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-center">
+                            <div className="bg-gray-800 p-5 rounded-xl border border-gray-700"><p className="text-xs text-gray-400">Total Due</p><p className="text-2xl font-bold">₹{fees?.summary?.totalDue || 0}</p></div>
+                            <div className="bg-green-950/40 p-5 rounded-xl border border-green-700/40"><p className="text-xs text-green-400">Total Paid</p><p className="text-2xl font-bold text-green-300">₹{fees?.summary?.totalPaid || 0}</p></div>
+                            <div className="bg-amber-950/40 p-5 rounded-xl border border-amber-700/40"><p className="text-xs text-amber-400">Balance</p><p className="text-2xl font-bold text-amber-300">₹{fees?.summary?.balance || 0}</p></div>
+                        </div>
+                        <div className="bg-gray-800 border border-gray-700 rounded-2xl overflow-x-auto">
+                            <table className="min-w-full text-left text-sm">
+                                <thead className="bg-gray-900 text-gray-400 text-xs uppercase"><tr><th className="p-4">Receipt</th><th className="p-4">Fee</th><th className="p-4">Amount</th><th className="p-4">Method</th><th className="p-4">Date</th><th className="p-4">Receipt PDF</th></tr></thead>
+                                <tbody className="divide-y divide-gray-700">
+                                    {(fees?.payments || []).map((p) => (
+                                        <tr key={p._id}>
+                                            <td className="p-4 font-mono text-blue-300">{p.receiptNumber}</td>
+                                            <td className="p-4">{p.feeStructure_id?.name || '-'}</td>
+                                            <td className="p-4 font-bold">₹{p.amountPaid}</td>
+                                            <td className="p-4">{p.method}</td>
+                                            <td className="p-4 text-gray-400">{new Date(p.paymentDate).toLocaleDateString()}</td>
+                                            <td className="p-4"><button onClick={() => downloadReceipt(p._id, p.receiptNumber)} className="text-blue-400 hover:underline text-xs font-bold">Download</button></td>
+                                        </tr>
+                                    ))}
+                                    {(fees?.payments || []).length === 0 && <tr><td colSpan="6" className="p-8 text-center text-gray-500">No payments recorded yet.</td></tr>}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 )}
 
