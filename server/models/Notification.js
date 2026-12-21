@@ -34,6 +34,14 @@ const NotificationSchema = new mongoose.Schema({
         type: String,
         default: null
     },
+    attachmentPublicId: {
+        type: String,
+        default: null
+    },
+    attachmentResourceType: {
+        type: String,
+        default: null
+    },
     attachmentType: {
         type: String, // 'image', 'pdf', 'document', etc.
         default: null
