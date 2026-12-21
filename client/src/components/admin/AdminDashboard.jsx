@@ -1,37 +1,51 @@
 import React, { useState } from 'react';
 import { Outlet } from 'react-router-dom';
-import { BsList } from 'react-icons/bs';
+import { BsList, BsSun, BsMoon } from 'react-icons/bs';
 import Sidebar from './Sidebar';
+import { useTheme } from '../../context/ThemeContext';
+import { schoolContent } from '../../content/schoolContent';
 
 const AdminDashboard = () => {
-    const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
-    return (
-        <div className="flex min-h-screen bg-gray-900 text-gray-100">
-            {/* Desktop & Mobile Drawer Sidebar */}
-            <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+  return (
+    <div className="flex min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] overflow-x-hidden">
+      {/* Desktop fixed sidebar & mobile/tablet drawer */}
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-            <div className="flex-1 flex flex-col min-w-0">
-                {/* Mobile Header */}
-                <header className="md:hidden sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-slate-900 border-b border-slate-800">
-                    <button
-                        type="button"
-                        aria-label="Open navigation menu"
-                        onClick={() => setSidebarOpen(true)}
-                        className="p-2 rounded-lg text-gray-200 hover:bg-slate-800"
-                    >
-                        <BsList size={24} />
-                    </button>
-                    <span className="font-bold text-white">Admin Panel</span>
-                    <span className="w-8" />
-                </header>
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Mobile & tablet top bar */}
+        <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center justify-between px-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
+          <button
+            type="button"
+            aria-label="Open navigation menu"
+            onClick={() => setSidebarOpen(true)}
+            className="w-11 h-11 rounded-[6px] flex items-center justify-center text-[var(--color-text)] hover:bg-[var(--color-paper)]"
+          >
+            <BsList size={24} aria-hidden="true" />
+          </button>
+          <span className="font-bold text-sm truncate px-2">
+            {schoolContent.shortName} · Admin
+          </span>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            className="w-11 h-11 rounded-[6px] flex items-center justify-center text-[var(--color-text)] hover:bg-[var(--color-paper)]"
+          >
+            {theme === 'dark' ? <BsSun size={18} aria-hidden="true" /> : <BsMoon size={18} aria-hidden="true" />}
+          </button>
+        </header>
 
-                <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-                    <Outlet />
-                </main>
-            </div>
-        </div>
-    );
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 overflow-y-auto">
+          <div className="max-w-7xl mx-auto">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+    </div>
+  );
 };
 
 export default AdminDashboard;

@@ -46,6 +46,7 @@ const FloatingThemeToggle = () => {
     pathname === '/' ||
     pathname === '/portal' ||
     pathname.startsWith('/login') ||
+    pathname.startsWith('/dashboard') ||
     pathname === '/forgot-password' ||
     pathname === '/reset-password' ||
     pathname === '/change-password';
