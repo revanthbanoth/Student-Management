@@ -53,8 +53,8 @@ router.post('/register', async (req, res) => {
             const cls = await Class.findOne({ name: grade, section: section });
             if (cls && cls.teacher_id) {
                 const notif = new Notification({
-                    userId: cls.teacher_id,
-                    userType: 'teacher',
+                    recipient_id: cls.teacher_id,
+                    recipient_role: 'teacher',
                     message: `New student ${username} (Roll: ${roll}) has been added to your class ${grade}-${section}.`,
                     type: 'alert'
                 });
@@ -94,14 +94,22 @@ router.get('/student/:id', async (req, res) => {
 router.put('/student/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const { username, roll, grade } = req.body;
-        const updatedStudent = await Student.findByIdAndUpdate(id, { username, roll, grade }, { new: true });
+        const { username, roll, grade, section, gender } = req.body;
+        const updateFields = { username, roll, grade };
+        if (section !== undefined) updateFields.section = section;
+        if (gender !== undefined) updateFields.gender = gender;
+
+        const updatedStudent = await Student.findByIdAndUpdate(
+            id,
+            updateFields,
+            { new: true, runValidators: true }
+        );
         if (!updatedStudent) {
-            return res.json({ message: "Student not found" });
+            return res.status(404).json({ message: "Student not found" });
         }
         return res.json({ updated: true, student: updatedStudent });
     } catch (err) {
-        return res.json({ message: "Error updating student" });
+        return res.status(500).json({ message: "Error updating student" });
     }
 });
 

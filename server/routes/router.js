@@ -20,7 +20,9 @@ router.post('/login', async (req, res) => {
             }
             return res.status(200).json({ login: true, role: 'admin' });
         } else if (role === 'student') {
-            const student = await Student.findOne({ username });
+            const student = await Student.findOne({
+                $or: [{ username }, { roll: username }]
+            });
             if (!student) {
                 return res.status(404).json({ message: "Student not found" });
             }

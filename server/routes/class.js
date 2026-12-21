@@ -21,8 +21,8 @@ router.post('/create', async (req, res) => {
         try {
             const Notification = require('../models/Notification');
             const notif = new Notification({
-                userId: teacher_id,
-                userType: 'teacher', // Assuming role 'teacher'
+                recipient_id: teacher_id,
+                recipient_role: 'teacher',
                 message: `Congratulations! You have been assigned as the Class In-Charge for Class ${name} - Section ${section}.`,
                 type: 'alert'
             });

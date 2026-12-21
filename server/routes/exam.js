@@ -53,6 +53,28 @@ router.get('/all', async (req, res) => {
     }
 });
 
+// Get Hall Ticket for a specific student (enforces release & block status)
+router.get('/hallticket/:examId/student/:studentId', async (req, res) => {
+    try {
+        const { examId, studentId } = req.params;
+        const exam = await Exam.findById(examId);
+        if (!exam) {
+            return res.status(404).json({ message: "Exam not found" });
+        }
+        if (!exam.isReleased) {
+            return res.status(403).json({ message: "Hall ticket has not been released yet." });
+        }
+        const isBlocked = exam.blockedCandidates.some(id => id.toString() === studentId);
+        if (isBlocked) {
+            return res.status(403).json({ message: "Hall ticket access is blocked. Please contact the admin." });
+        }
+        return res.json({ exam });
+    } catch (err) {
+        console.error(err);
+        return res.status(500).json({ message: "Failed to fetch hall ticket" });
+    }
+});
+
 // Release Hall Ticket
 router.put('/release/:id', async (req, res) => {
     try {
