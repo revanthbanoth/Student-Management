@@ -14,6 +14,30 @@ const getCookieValue = (name) => {
     return match ? decodeURIComponent(match.split('=').slice(1).join('=')) : null;
 };
 
+// Free-tier Render cold-start detector
+let pendingSlowCount = 0;
+const wakeListeners = new Set();
+const notifyWake = () => {
+    const waking = pendingSlowCount > 0;
+    wakeListeners.forEach((fn) => fn(waking));
+};
+export const onServerWakeChange = (listener) => {
+    wakeListeners.add(listener);
+    return () => wakeListeners.delete(listener);
+};
+
+const clearWakeTimer = (config) => {
+    if (config?._wakeTimer) {
+        clearTimeout(config._wakeTimer);
+        config._wakeTimer = null;
+    }
+    if (config?._markedSlow) {
+        config._markedSlow = false;
+        pendingSlowCount = Math.max(0, pendingSlowCount - 1);
+        notifyWake();
+    }
+};
+
 const api = axios.create({
     baseURL: API_URL,
     withCredentials: true
@@ -27,15 +51,25 @@ api.interceptors.request.use((config) => {
             config.headers['X-CSRF-Token'] = csrfToken;
         }
     }
+    config._wakeTimer = setTimeout(() => {
+        config._markedSlow = true;
+        pendingSlowCount++;
+        notifyWake();
+    }, 4000);
     return config;
 });
 
 let refreshPromise = null;
 
 api.interceptors.response.use(
-    (response) => response,
+    (response) => {
+        clearWakeTimer(response.config);
+        return response;
+    },
     async (error) => {
         const originalRequest = error.config;
+        clearWakeTimer(originalRequest);
+
         const url = originalRequest?.url || '';
         const isAuthEndpoint =
             url.includes('/auth/login') ||

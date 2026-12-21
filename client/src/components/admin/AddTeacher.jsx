@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api';
 import { useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../BackButton';
+import { useToast } from '../../context/ToastContext';
 
 const AddTeacher = () => {
     const [username, setUsername] = useState('');
@@ -11,6 +12,7 @@ const AddTeacher = () => {
     const [contact, setContact] = useState('');
 
     const navigate = useNavigate();
+    const { toast } = useToast();
     const { id } = useParams();
 
     useEffect(() => {
@@ -35,9 +37,10 @@ const AddTeacher = () => {
             })
                 .then(res => {
                     if (res.data.updated) {
+                        toast.success('Teacher updated.');
                         navigate('/dashboard/teachers');
                     } else {
-                        alert('Update failed');
+                        toast.error('Update failed');
                     }
                 })
                 .catch(err => console.log(err));
@@ -47,9 +50,10 @@ const AddTeacher = () => {
             })
                 .then(res => {
                     if (res.data.registered) {
+                        toast.success('Teacher registered.');
                         navigate('/dashboard/teachers');
                     } else {
-                        alert('Registration failed');
+                        toast.error('Registration failed');
                     }
                 })
                 .catch(err => console.log(err));

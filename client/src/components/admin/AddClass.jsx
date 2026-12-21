@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../api';
 import { useNavigate } from 'react-router-dom';
 import BackButton from '../BackButton';
+import { useToast } from '../../context/ToastContext';
 
 const AddClass = () => {
     const [name, setName] = useState('');
@@ -10,6 +11,7 @@ const AddClass = () => {
     const [teachers, setTeachers] = useState([]);
 
     const navigate = useNavigate();
+    const { toast } = useToast();
 
     useEffect(() => {
         // Fetch teachers to assign to class
@@ -25,9 +27,10 @@ const AddClass = () => {
         })
             .then(res => {
                 if (res.data.created) {
+                    toast.success('Class created.');
                     navigate('/dashboard/classes');
                 } else {
-                    alert('Creation failed');
+                    toast.error('Creation failed');
                 }
             })
             .catch(err => console.log(err));

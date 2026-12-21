@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import api from '../../api';
+import { useToast } from '../../context/ToastContext';
 import { BsCalendarEvent, BsPlusCircle, BsCheckCircleFill, BsExclamationTriangleFill } from 'react-icons/bs';
 
 const ExaminationCell = () => {
+    const { toast } = useToast();
     const [title, setTitle] = useState('');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
@@ -133,7 +135,7 @@ const ExaminationCell = () => {
             }
         } catch (err) {
             console.error(err);
-            alert("Failed to update access");
+            toast.error('Failed to update access');
         }
     };
 
@@ -159,7 +161,7 @@ const ExaminationCell = () => {
 
             if (targetAudience === 'grade-students') {
                 if (!selectedGrade) {
-                    alert('Please select a grade/class');
+                    toast.error('Please select a grade/class');
                     return;
                 }
                 payload.target_grade = selectedGrade;

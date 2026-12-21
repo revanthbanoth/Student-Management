@@ -1,109 +1,97 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import ChooseUser from './components/ChooseUser';
-import Login from './components/Login';
-import AdminDashboard from './components/admin/AdminDashboard';
-import AddStudent from './components/admin/AddStudent';
-import Students from './components/admin/Students';
-import DashboardHome from './components/admin/DashboardHome';
-import Classes from './components/admin/Classes';
-import Teachers from './components/admin/Teachers';
-import StudentDashboard from './components/StudentDashboard';
-import TeacherDashboard from './components/TeacherDashboard';
-import AddTeacher from './components/admin/AddTeacher';
-import AddClass from './components/admin/AddClass';
-import StudentMarks from './components/StudentMarks';
-import ViewExams from './components/ViewExams';
-import ViewNotifications from './components/ViewNotifications';
-import AddMarks from './components/AddMarks';
-import ExaminationCell from './components/admin/ExaminationCell';
-import AcademicYears from './components/admin/AcademicYears';
-import Subjects from './components/admin/Subjects';
-import Assignments from './components/admin/Assignments';
-import PromoteStudents from './components/admin/PromoteStudents';
-import Fees from './components/admin/Fees';
-import ChangePassword from './components/ChangePassword';
-import ForgotPassword from './components/ForgotPassword';
-import ResetPassword from './components/ResetPassword';
-import HallTicket from './components/HallTicket';
+import ThemeToggle from './components/ThemeToggle';
+import ServerWakeBanner from './components/ServerWakeBanner';
+import LoadingSpinner from './components/ui/LoadingSpinner';
+
+const ChooseUser = lazy(() => import('./components/ChooseUser'));
+const Login = lazy(() => import('./components/Login'));
+const ForgotPassword = lazy(() => import('./components/ForgotPassword'));
+const ResetPassword = lazy(() => import('./components/ResetPassword'));
+const ChangePassword = lazy(() => import('./components/ChangePassword'));
+
+const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
+const DashboardHome = lazy(() => import('./components/admin/DashboardHome'));
+const Students = lazy(() => import('./components/admin/Students'));
+const AddStudent = lazy(() => import('./components/admin/AddStudent'));
+const Teachers = lazy(() => import('./components/admin/Teachers'));
+const AddTeacher = lazy(() => import('./components/admin/AddTeacher'));
+const Classes = lazy(() => import('./components/admin/Classes'));
+const AddClass = lazy(() => import('./components/admin/AddClass'));
+const ExaminationCell = lazy(() => import('./components/admin/ExaminationCell'));
+const AcademicYears = lazy(() => import('./components/admin/AcademicYears'));
+const Subjects = lazy(() => import('./components/admin/Subjects'));
+const Assignments = lazy(() => import('./components/admin/Assignments'));
+const PromoteStudents = lazy(() => import('./components/admin/PromoteStudents'));
+const Fees = lazy(() => import('./components/admin/Fees'));
+const SchoolSettings = lazy(() => import('./components/admin/SchoolSettings'));
+
+const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
+const StudentMarks = lazy(() => import('./components/StudentMarks'));
+const HallTicket = lazy(() => import('./components/HallTicket'));
+const TeacherDashboard = lazy(() => import('./components/TeacherDashboard'));
+const AddMarks = lazy(() => import('./components/AddMarks'));
+const ViewExams = lazy(() => import('./components/ViewExams'));
+const ViewNotifications = lazy(() => import('./components/ViewNotifications'));
 
 function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<ChooseUser />} />
-          <Route path="/login/:role" element={<Login />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/reset-password" element={<ResetPassword />} />
-          <Route
-            path="/change-password"
-            element={<ProtectedRoute allowedRoles={['admin', 'teacher', 'student']}><ChangePassword /></ProtectedRoute>}
-          />
+    <ThemeProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Suspense fallback={<div className="min-h-screen bg-gray-900 flex items-center justify-center"><LoadingSpinner label="Loading page..." /></div>}>
+              <Routes>
+                <Route path="/" element={<ChooseUser />} />
+                <Route path="/login/:role" element={<Login />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
+                <Route
+                  path="/change-password"
+                  element={<ProtectedRoute allowedRoles={['admin', 'teacher', 'student']}><ChangePassword /></ProtectedRoute>}
+                />
 
-          <Route
-            path="/student/dashboard"
-            element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>}
-          />
-          <Route
-            path="/student/marks"
-            element={<ProtectedRoute allowedRoles={['student']}><StudentMarks /></ProtectedRoute>}
-          />
-          <Route
-            path="/student/exams"
-            element={<ProtectedRoute allowedRoles={['student']}><ViewExams /></ProtectedRoute>}
-          />
-          <Route
-            path="/student/hallticket/:examId"
-            element={<ProtectedRoute allowedRoles={['student']}><HallTicket /></ProtectedRoute>}
-          />
-          <Route
-            path="/student/notifications"
-            element={<ProtectedRoute allowedRoles={['student']}><ViewNotifications /></ProtectedRoute>}
-          />
+                <Route path="/student/dashboard" element={<ProtectedRoute allowedRoles={['student']}><StudentDashboard /></ProtectedRoute>} />
+                <Route path="/student/marks" element={<ProtectedRoute allowedRoles={['student']}><StudentMarks /></ProtectedRoute>} />
+                <Route path="/student/exams" element={<ProtectedRoute allowedRoles={['student']}><ViewExams /></ProtectedRoute>} />
+                <Route path="/student/hallticket/:examId" element={<ProtectedRoute allowedRoles={['student']}><HallTicket /></ProtectedRoute>} />
+                <Route path="/student/notifications" element={<ProtectedRoute allowedRoles={['student']}><ViewNotifications /></ProtectedRoute>} />
 
-          <Route
-            path="/teacher/dashboard"
-            element={<ProtectedRoute allowedRoles={['teacher']}><TeacherDashboard /></ProtectedRoute>}
-          />
-          <Route
-            path="/teacher/exams"
-            element={<ProtectedRoute allowedRoles={['teacher']}><ViewExams /></ProtectedRoute>}
-          />
-          <Route
-            path="/teacher/notifications"
-            element={<ProtectedRoute allowedRoles={['teacher']}><ViewNotifications /></ProtectedRoute>}
-          />
-          <Route
-            path="/teacher/class/:classId/marks"
-            element={<ProtectedRoute allowedRoles={['teacher']}><AddMarks /></ProtectedRoute>}
-          />
+                <Route path="/teacher/dashboard" element={<ProtectedRoute allowedRoles={['teacher']}><TeacherDashboard /></ProtectedRoute>} />
+                <Route path="/teacher/exams" element={<ProtectedRoute allowedRoles={['teacher']}><ViewExams /></ProtectedRoute>} />
+                <Route path="/teacher/notifications" element={<ProtectedRoute allowedRoles={['teacher']}><ViewNotifications /></ProtectedRoute>} />
+                <Route path="/teacher/class/:classId/marks" element={<ProtectedRoute allowedRoles={['teacher']}><AddMarks /></ProtectedRoute>} />
 
-          <Route
-            path="/dashboard"
-            element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>}
-          >
-            <Route index element={<DashboardHome />} />
-            <Route path="students" element={<Students />} />
-            <Route path="classes" element={<Classes />} />
-            <Route path="add-class" element={<AddClass />} />
-            <Route path="teachers" element={<Teachers />} />
-            <Route path="add-teacher" element={<AddTeacher />} />
-            <Route path="edit-teacher/:id" element={<AddTeacher />} />
-            <Route path="add-student" element={<AddStudent />} />
-            <Route path="edit-student/:id" element={<AddStudent />} />
-            <Route path="examination" element={<ExaminationCell />} />
-            <Route path="academic-years" element={<AcademicYears />} />
-            <Route path="subjects" element={<Subjects />} />
-            <Route path="assignments" element={<Assignments />} />
-            <Route path="promote" element={<PromoteStudents />} />
-            <Route path="fees" element={<Fees />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+                <Route path="/dashboard" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>}>
+                  <Route index element={<DashboardHome />} />
+                  <Route path="students" element={<Students />} />
+                  <Route path="classes" element={<Classes />} />
+                  <Route path="add-class" element={<AddClass />} />
+                  <Route path="teachers" element={<Teachers />} />
+                  <Route path="add-teacher" element={<AddTeacher />} />
+                  <Route path="edit-teacher/:id" element={<AddTeacher />} />
+                  <Route path="add-student" element={<AddStudent />} />
+                  <Route path="edit-student/:id" element={<AddStudent />} />
+                  <Route path="examination" element={<ExaminationCell />} />
+                  <Route path="academic-years" element={<AcademicYears />} />
+                  <Route path="subjects" element={<Subjects />} />
+                  <Route path="assignments" element={<Assignments />} />
+                  <Route path="promote" element={<PromoteStudents />} />
+                  <Route path="fees" element={<Fees />} />
+                  <Route path="settings" element={<SchoolSettings />} />
+                </Route>
+              </Routes>
+            </Suspense>
+            <ServerWakeBanner />
+            <ThemeToggle />
+          </BrowserRouter>
+        </AuthProvider>
+      </ToastProvider>
+    </ThemeProvider>
   );
 }
 

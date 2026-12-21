@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import api from '../../api';
 import { Link } from 'react-router-dom';
 import BackButton from '../BackButton';
+import { useToast } from '../../context/ToastContext';
 import { BsPlusCircle, BsPencilSquare, BsTrash } from 'react-icons/bs';
 
 const Classes = () => {
     const [classes, setClasses] = useState([]);
+    const { toast } = useToast();
 
     useEffect(() => {
         fetchClasses();
@@ -22,13 +24,14 @@ const Classes = () => {
             try {
                 const res = await api.delete(`/class/class/${id}`);
                 if (res.data.deleted) {
+                    toast.success('Class archived.');
                     fetchClasses();
                 } else {
-                    alert("Failed to delete");
+                    toast.error('Failed to delete');
                 }
             } catch (err) {
                 console.log(err);
-                alert("Error deleting class");
+                toast.error('Error deleting class');
             }
         }
     };
