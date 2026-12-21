@@ -1,5 +1,6 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
@@ -8,6 +9,7 @@ import ThemeToggle from './components/ThemeToggle';
 import ServerWakeBanner from './components/ServerWakeBanner';
 import LoadingSpinner from './components/ui/LoadingSpinner';
 
+const Home = lazy(() => import('./pages/Home'));
 const ChooseUser = lazy(() => import('./components/ChooseUser'));
 const Login = lazy(() => import('./components/Login'));
 const ForgotPassword = lazy(() => import('./components/ForgotPassword'));
@@ -38,15 +40,23 @@ const AddMarks = lazy(() => import('./components/AddMarks'));
 const ViewExams = lazy(() => import('./components/ViewExams'));
 const ViewNotifications = lazy(() => import('./components/ViewNotifications'));
 
+const FloatingThemeToggle = () => {
+  const { pathname } = useLocation();
+  if (pathname === '/') return null;
+  return <ThemeToggle />;
+};
+
 function App() {
   return (
-    <ThemeProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Suspense fallback={<div className="min-h-screen bg-gray-900 flex items-center justify-center"><LoadingSpinner label="Loading page..." /></div>}>
-              <Routes>
-                <Route path="/" element={<ChooseUser />} />
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <BrowserRouter>
+              <Suspense fallback={<div className="min-h-screen bg-[var(--color-bg)] flex items-center justify-center"><LoadingSpinner label="Loading page..." /></div>}>
+                <Routes>
+                  <Route path="/" element={<Home />} />
+                  <Route path="/portal" element={<ChooseUser />} />
                 <Route path="/login/:role" element={<Login />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
@@ -86,12 +96,13 @@ function App() {
                 </Route>
               </Routes>
             </Suspense>
-            <ServerWakeBanner />
-            <ThemeToggle />
-          </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
-    </ThemeProvider>
+              <ServerWakeBanner />
+              <FloatingThemeToggle />
+            </BrowserRouter>
+          </AuthProvider>
+        </ToastProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }
 
