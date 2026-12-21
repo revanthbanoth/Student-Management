@@ -3,11 +3,16 @@ const mongoose = require('mongoose');
 const NotificationSchema = new mongoose.Schema({
     recipient_role: {
         type: String,
-        enum: ['teacher', 'student', 'all-teachers', 'all-students', 'grade-students'],
+        enum: ['teacher', 'student', 'all-teachers', 'all-students', 'grade-students', 'class-students'],
         required: true
     },
     target_grade: {
         type: String,
+        default: null
+    },
+    target_class_id: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Class',
         default: null
     },
     recipient_id: {

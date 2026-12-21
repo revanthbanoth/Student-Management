@@ -11,7 +11,14 @@ const AttendanceSchema = new mongoose.Schema({
         period4: { type: String, enum: ['Present', 'Absent', null], default: null },
         period5: { type: String, enum: ['Present', 'Absent', null], default: null },
         period6: { type: String, enum: ['Present', 'Absent', null], default: null }
-    }
+    },
+    history: [{
+        period: { type: Number, min: 1, max: 6 },
+        previousStatus: { type: String, default: null },
+        newStatus: { type: String, required: true },
+        changedBy: { type: String, default: 'system' },
+        changedAt: { type: Date, default: Date.now }
+    }]
 }, { timestamps: true });
 
 AttendanceSchema.index({ student_id: 1, date: 1 }, { unique: true });
