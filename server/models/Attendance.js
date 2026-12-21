@@ -12,6 +12,9 @@ const AttendanceSchema = new mongoose.Schema({
         period5: { type: String, enum: ['Present', 'Absent', null], default: null },
         period6: { type: String, enum: ['Present', 'Absent', null], default: null }
     }
-});
+}, { timestamps: true });
+
+AttendanceSchema.index({ student_id: 1, date: 1 }, { unique: true });
+AttendanceSchema.index({ class_id: 1, date: 1 });
 
 module.exports = mongoose.model('Attendance', AttendanceSchema);
