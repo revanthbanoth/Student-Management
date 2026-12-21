@@ -1,112 +1,181 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+    BsPersonCircle, BsBellFill, BsCheckCircleFill, BsCalendarCheck,
+    BsBookHalf, BsEnvelopeFill, BsTelephoneFill, BsClockHistory
+} from 'react-icons/bs';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { BsPersonCircle, BsBellFill, BsCheckCircleFill, BsPencilSquare, BsCalendarCheck, BsBookHalf, BsEnvelopeFill, BsTelephoneFill, BsJournalBookmarkFill } from 'react-icons/bs';
 
 const TeacherDashboard = () => {
+    const navigate = useNavigate();
+    const { user, logout } = useAuth();
+    const teacherId = user?.id;
+
+    const [teacher, setTeacher] = useState(null);
     const [classes, setClasses] = useState([]);
     const [selectedClass, setSelectedClass] = useState(null);
     const [students, setStudents] = useState([]);
-    const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().slice(0, 10)); // YYYY-MM-DD
-    const [teacher, setTeacher] = useState(null);
-    const navigate = useNavigate();
-    const { user, logout } = useAuth();
+    const [activeTab, setActiveTab] = useState('attendance');
 
+    const [attendanceDate, setAttendanceDate] = useState(new Date().toISOString().slice(0, 10));
+    const [attendanceStatus, setAttendanceStatus] = useState({});
+    const [attendanceHistory, setAttendanceHistory] = useState([]);
+    const [showHistory, setShowHistory] = useState(false);
+
+    const [threshold, setThreshold] = useState(75);
+    const [analytics, setAnalytics] = useState(null);
+
+    const [homeworkList, setHomeworkList] = useState([]);
+    const [hwForm, setHwForm] = useState({ subject: '', title: '', description: '', dueDate: '' });
+    const [hwFile, setHwFile] = useState(null);
+
+    const [noticeText, setNoticeText] = useState('');
+    const [timetable, setTimetable] = useState([]);
     const [notifications, setNotifications] = useState([]);
-    const [showNotifications, setShowNotifications] = useState(false);
-    const [popupNotification, setPopupNotification] = useState(null);
-
+    const [feedback, setFeedback] = useState({ type: '', text: '' });
 
     useEffect(() => {
-        const teacherId = user?.id;
-        if (teacherId) {
-            // Fetch Teacher Details
-            api.get(`/teacher/teacher/${teacherId}`)
-                .then(res => setTeacher(res.data))
-                .catch(err => console.log(err));
-
-            // Fetch Classes
-            api.get(`/class/class/teacher/${teacherId}`)
-                .then(res => setClasses(res.data))
-                .catch(err => console.log(err));
-        }
-    }, [user?.id]);
-
-    useEffect(() => {
-        const fetchNotifications = async () => {
-            const teacherId = user?.id;
-            if (teacherId) {
-                try {
-                    const res = await api.get(`/notification/user/teacher/${teacherId}`);
-                    const notifs = res.data;
-                    setNotifications(notifs);
-
-                    // Check for important unread popups (e.g., type 'alert' or 'exam')
-                    const importantUnread = notifs.find(n => !n.isRead && (n.type === 'alert' || n.type === 'exam'));
-                    if (importantUnread) {
-                        setPopupNotification(importantUnread);
-                    }
-                } catch (err) {
-                    console.log(err);
-                }
-            }
-        };
-        fetchNotifications();
-        // Poll for notifications every 30 seconds
-        const interval = setInterval(fetchNotifications, 30000);
-        return () => clearInterval(interval);
-    }, [user?.id]);
+        if (!teacherId) return;
+        api.get(`/teacher/teacher/${teacherId}`).then((r) => setTeacher(r.data)).catch(() => {});
+        api.get(`/class/class/teacher/${teacherId}`).then((r) => setClasses(r.data)).catch(() => {});
+        api.get(`/timetable/teacher/${teacherId}`).then((r) => setTimetable(r.data)).catch(() => {});
+        api.get(`/notification/user/teacher/${teacherId}`).then((r) => setNotifications(r.data)).catch(() => {});
+    }, [teacherId]);
 
     const handleClassSelect = (cls) => {
         setSelectedClass(cls);
+        setFeedback({ type: '', text: '' });
         api.get(`/student/students/grade/${encodeURIComponent(cls.name)}/section/${encodeURIComponent(cls.section)}`)
-            .then(res => setStudents(res.data))
-            .catch(err => console.log(err));
+            .then((r) => setStudents(r.data))
+            .catch(() => setStudents([]));
     };
 
-    const [attendanceStatus, setAttendanceStatus] = useState({});
-
-    // Fetch attendance when class or date changes
-    useEffect(() => {
-        if (selectedClass && attendanceDate) {
-            const fetchAttendance = async () => {
-                try {
-                    const res = await api.get(`/academic/attendance/class/${selectedClass._id}/date/${attendanceDate}`);
-                    const newStatus = {};
-                    res.data.forEach(record => {
-                        if (record.periods) {
-                            Object.keys(record.periods).forEach(key => {
-                                // key is like 'period1', we need the number 1
-                                const periodNum = key.replace('period', '');
-                                newStatus[`${record.student_id}-${periodNum}`] = record.periods[key];
-                            });
-                        }
+    const loadAttendance = useCallback(async () => {
+        if (!selectedClass || !attendanceDate) return;
+        try {
+            const res = await api.get(`/academic/attendance/class/${selectedClass._id}/date/${attendanceDate}`);
+            const statusMap = {};
+            const histories = [];
+            res.data.forEach((record) => {
+                if (record.periods) {
+                    Object.entries(record.periods).forEach(([key, val]) => {
+                        const periodNum = key.replace('period', '');
+                        statusMap[`${record.student_id}-${periodNum}`] = val;
                     });
-                    setAttendanceStatus(newStatus);
-                } catch (err) {
-                    console.error("Error fetching attendance:", err);
                 }
-            };
-            fetchAttendance();
+                if (record.history?.length) {
+                    record.history.forEach((h) => histories.push({ student_id: record.student_id, ...h }));
+                }
+            });
+            setAttendanceStatus(statusMap);
+            setAttendanceHistory(histories.sort((a, b) => new Date(b.changedAt) - new Date(a.changedAt)));
+        } catch (err) {
+            console.error(err);
         }
     }, [selectedClass, attendanceDate]);
 
-    const handleAttendanceChange = (studentId, period, status) => {
-        setAttendanceStatus(prev => ({ ...prev, [`${studentId}-${period}`]: status }));
-        api.post('/academic/attendance', {
-            student_id: studentId,
-            class_id: selectedClass._id,
-            date: attendanceDate,
-            period: period,
-            status: status
-        }).then(res => {
-            console.log("Recorded");
-            // alert(`Attendance marked as ${status}`); 
-        }).catch(err => {
-            console.log(err);
-            alert("Failed to record attendance");
+    const loadAnalytics = useCallback(async () => {
+        if (!selectedClass) return;
+        try {
+            const res = await api.get(`/academic/class/${selectedClass._id}/analytics`, { params: { threshold } });
+            setAnalytics(res.data);
+        } catch (err) {
+            console.error(err);
+        }
+    }, [selectedClass, threshold]);
+
+    const loadHomework = useCallback(async () => {
+        if (!selectedClass) return;
+        try {
+            const res = await api.get(`/homework/class/${selectedClass._id}`);
+            setHomeworkList(res.data);
+        } catch (err) {
+            console.error(err);
+        }
+    }, [selectedClass]);
+
+    useEffect(() => { loadAttendance(); }, [loadAttendance]);
+    useEffect(() => { if (activeTab === 'performance') loadAnalytics(); }, [activeTab, loadAnalytics]);
+    useEffect(() => { if (activeTab === 'homework') loadHomework(); }, [activeTab, loadHomework]);
+
+    const handleAttendanceChange = async (studentId, period, status) => {
+        setAttendanceStatus((prev) => ({ ...prev, [`${studentId}-${period}`]: status }));
+        try {
+            await api.post('/academic/attendance', {
+                student_id: studentId,
+                class_id: selectedClass._id,
+                date: attendanceDate,
+                period,
+                status
+            });
+            loadAttendance();
+        } catch (err) {
+            setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to record attendance.' });
+        }
+    };
+
+    const handleMarkAllPresent = async (period = null) => {
+        if (!selectedClass || students.length === 0) return;
+        const periods = period ? [period] : [1, 2, 3, 4, 5, 6];
+        const records = [];
+        students.forEach((s) => {
+            periods.forEach((p) => records.push({ student_id: s._id, period: p, status: 'Present' }));
         });
+        try {
+            await api.post('/academic/attendance/bulk', {
+                class_id: selectedClass._id,
+                date: attendanceDate,
+                records
+            });
+            setFeedback({ type: 'success', text: period ? `Marked all present for P${period}.` : 'Marked all present for all 6 periods.' });
+            loadAttendance();
+        } catch (err) {
+            setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to bulk mark attendance.' });
+        }
+    };
+
+    const handleCreateHomework = async (e) => {
+        e.preventDefault();
+        if (!selectedClass) return;
+        const formData = new FormData();
+        formData.append('class_id', selectedClass._id);
+        formData.append('subject', hwForm.subject);
+        formData.append('title', hwForm.title);
+        formData.append('description', hwForm.description);
+        formData.append('dueDate', hwForm.dueDate);
+        if (hwFile) formData.append('attachment', hwFile);
+        try {
+            await api.post('/homework', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+            setHwForm({ subject: '', title: '', description: '', dueDate: '' });
+            setHwFile(null);
+            setFeedback({ type: 'success', text: 'Homework posted.' });
+            loadHomework();
+        } catch (err) {
+            setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to post homework.' });
+        }
+    };
+
+    const handleDeleteHomework = async (id) => {
+        await api.delete(`/homework/${id}`);
+        loadHomework();
+    };
+
+    const handleSendClassNotice = async (e) => {
+        e.preventDefault();
+        if (!selectedClass || !noticeText.trim()) return;
+        try {
+            await api.post('/notification/send', {
+                recipient_role: 'class-students',
+                target_class_id: selectedClass._id,
+                message: noticeText.trim(),
+                type: 'alert'
+            });
+            setNoticeText('');
+            setFeedback({ type: 'success', text: `Notice sent to ${selectedClass.name}-${selectedClass.section}.` });
+        } catch (err) {
+            setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to send notice.' });
+        }
     };
 
     const handleLogout = async () => {
@@ -114,375 +183,251 @@ const TeacherDashboard = () => {
         navigate('/');
     };
 
-    const unreadCount = notifications.filter(n => !n.isRead).length;
-
-    const handleBellClick = () => {
-        setShowNotifications(!showNotifications);
-    };
-
-    const markAsRead = async (id) => {
-        try {
-            await api.put(`/notification/read/${id}`);
-            setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n));
-        } catch (err) { console.log(err); }
-    };
-
-    const closePopup = async () => {
-        if (popupNotification) {
-            await markAsRead(popupNotification._id);
-            if (popupNotification.type === 'exam') {
-                navigate('/teacher/exams');
-            }
-            setPopupNotification(null);
-        }
-    };
+    const unreadCount = notifications.filter((n) => !n.isRead).length;
 
     return (
-        <div className="min-h-screen bg-gray-900 text-gray-100 font-sans relative">
-            {/* Pop Up Modal */}
-            {popupNotification && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-gray-800 border border-gray-600 rounded-2xl shadow-2xl p-8 max-w-sm w-full mx-4 transform scale-100 transition-transform">
-                        <div className="text-center">
-                            <div className="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-6">
-                                <BsCheckCircleFill className="h-8 w-8 text-green-600" />
-                            </div>
-                            <h3 className="text-xl font-bold text-white mb-2">New Update!</h3>
-                            <div className="bg-gray-700/50 p-4 rounded-lg border border-gray-600 mb-6">
-                                <p className="text-gray-100 font-medium whitespace-pre-wrap">{popupNotification.message}</p>
-                            </div>
-
-                            <button
-                                onClick={closePopup}
-                                className="w-full bg-gradient-to-r from-green-600 to-teal-600 hover:from-green-700 hover:to-teal-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transition-all"
-                            >
-                                Acknowledge & View
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Modern Glass Header */}
-            <nav className="sticky top-0 z-50 backdrop-blur-md bg-gray-900/80 border-b border-gray-800 px-6 py-4 shadow-2xl">
-                <div className="max-w-7xl mx-auto flex justify-between items-center">
-                    <div className="flex items-center gap-4 group">
-                        <div className="relative">
-                            <div className="absolute -inset-1 bg-gradient-to-r from-green-600 to-teal-600 rounded-full blur opacity-40 group-hover:opacity-75 transition duration-500"></div>
-                            <div className="relative bg-black rounded-full p-2 border border-gray-700">
-                                <span className="text-xl font-bold text-green-500">TMS</span>
-                            </div>
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-white to-gray-400 tracking-tight">TEACHER<span className="text-green-500">PORTAL</span></h1>
-                            <div className="flex items-center gap-2">
-                                <span className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse"></span>
-                                <p className="text-[10px] text-gray-400 font-bold tracking-[0.2em] uppercase">Faculty Access</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-8">
-                        {/* Notifications */}
-                        <div className="relative">
-                            <div className="relative">
-                                <button
-                                    className="relative flex items-center gap-2 px-4 py-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-full border border-gray-700 transition-all duration-300"
-                                    onClick={() => navigate('/teacher/notifications')}
-                                >
-                                    <span className="text-sm font-bold">Notifications</span>
-                                    {unreadCount > 0 && (
-                                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-lg">
-                                            {unreadCount}
-                                        </span>
-                                    )}
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* User Profile Dropdown / Area */}
-                        <div className="flex items-center gap-4 pl-6 border-l border-gray-800">
-                            <div className="text-right hidden md:block">
-                                <p className="text-sm font-bold text-white leading-tight">{teacher?.username || 'Faculty'}</p>
-                                <p className="text-xs text-green-400 font-mono">{teacher?.subject || '...'}</p>
-                            </div>
-                            <div className="h-10 w-10 rounded-full bg-gradient-to-br from-green-500 to-teal-600 p-0.5 shadow-lg shadow-green-500/20">
-                                <div className="h-full w-full rounded-full bg-gray-900 flex items-center justify-center overflow-hidden">
-                                    <BsPersonCircle className="text-gray-300 w-full h-full" />
-                                </div>
-                            </div>
-                            <button
-                                onClick={handleLogout}
-                                className="ml-2 text-xs font-bold text-gray-500 hover:text-red-400 transition-colors duration-300"
-                            >
-                                LOGOUT
-                            </button>
-                        </div>
+        <div className="min-h-screen bg-gray-900 text-gray-100 font-sans">
+            <nav className="sticky top-0 z-40 backdrop-blur-md bg-gray-900/90 border-b border-gray-800 px-6 py-4">
+                <div className="max-w-7xl mx-auto flex justify-between items-center gap-4">
+                    <h1 className="text-2xl font-black text-white">TEACHER<span className="text-green-500">PORTAL</span></h1>
+                    <div className="flex items-center gap-4">
+                        <button onClick={() => navigate('/teacher/exams')} className="text-sm font-semibold text-gray-300 hover:text-white">Exams</button>
+                        <button onClick={() => navigate('/teacher/notifications')} className="flex items-center gap-2 px-3 py-1.5 bg-gray-800 rounded-full border border-gray-700 text-sm">
+                            <BsBellFill /> {unreadCount > 0 && <span className="px-1.5 rounded-full bg-red-500 text-xs">{unreadCount}</span>}
+                        </button>
+                        <button onClick={handleLogout} className="text-xs font-bold text-gray-400 hover:text-red-400">LOGOUT</button>
                     </div>
                 </div>
             </nav>
 
-            {/* Main Content Area */}
-            <main className="max-w-7xl mx-auto px-6 py-8">
-
-                {/* Modern Flash News */}
-                <div className="mb-8 rounded-2xl bg-gray-800/40 border border-gray-700/50 backdrop-blur-sm overflow-hidden flex shadow-lg">
-                    <div className="bg-green-600/20 px-6 py-3 flex items-center gap-2 border-r border-green-500/20">
-                        <span className="flex h-2 w-2 rounded-full bg-green-500 animate-ping"></span>
-                        <span className="text-xs font-bold text-green-400 uppercase tracking-widest">Notices</span>
+            <main className="max-w-7xl mx-auto px-4 md:px-6 py-8 space-y-6">
+                {/* Profile Card */}
+                <div className="bg-gray-800 border border-gray-700 rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center gap-6">
+                    <div className="w-20 h-20 rounded-full bg-gray-900 flex items-center justify-center border-2 border-green-500/40">
+                        <BsPersonCircle className="w-16 h-16 text-gray-300" />
                     </div>
-                    <div className="flex-1 flex items-center overflow-hidden relative py-3">
-                        <div className="whitespace-nowrap animate-marquee text-gray-300 text-sm font-medium px-4">
-                            <span className="mr-8">📝 Grade submission deadline for Mid-Term is 15th Oct.</span>
-                            <span className="mr-8 text-red-400">📝 Staff meeting scheduled for Friday at 3 PM in Conference Hall A.</span>
-                            <span className="text-blue-400">📝 Please update attendance logs daily by 4 PM.</span>
+                    <div className="flex-1">
+                        <h2 className="text-3xl font-bold text-white">{teacher?.username || 'Faculty'}</h2>
+                        <p className="text-green-400 text-sm">{teacher?.subject || ''}</p>
+                        <div className="flex flex-wrap gap-6 mt-2 text-xs text-gray-400">
+                            <span className="flex items-center gap-1"><BsEnvelopeFill /> {teacher?.email || 'N/A'}</span>
+                            <span className="flex items-center gap-1"><BsTelephoneFill /> {teacher?.contact || 'N/A'}</span>
                         </div>
+                    </div>
+                    <div className="text-right">
+                        <p className="text-xs uppercase text-gray-400">Assigned Classes</p>
+                        <p className="text-3xl font-bold text-white">{classes.length}</p>
                     </div>
                 </div>
 
-                {/* Hero / Profile Section */}
-                <div className="mb-10 relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-green-600/10 to-teal-600/10 rounded-3xl blur-3xl -z-10"></div>
-                    <div className="bg-gray-800/60 backdrop-blur-xl rounded-3xl border border-gray-700 p-8 md:p-10 shadow-2xl relative overflow-hidden">
+                {feedback.text && (
+                    <div className={`p-3 rounded-lg text-sm ${feedback.type === 'success' ? 'bg-green-900/40 text-green-300 border border-green-600/40' : 'bg-red-900/40 text-red-300 border border-red-600/40'}`}>
+                        {feedback.text}
+                    </div>
+                )}
 
-                        {/* Decorative Background Elements */}
-                        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none"></div>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    {/* Sidebar: Classes */}
+                    <div className="md:col-span-3 bg-gray-800 border border-gray-700 rounded-2xl p-4 space-y-3">
+                        <h3 className="font-bold text-white flex items-center gap-2"><BsBookHalf /> My Classes</h3>
+                        {classes.map((cls) => (
+                            <button
+                                key={cls._id}
+                                onClick={() => handleClassSelect(cls)}
+                                className={`w-full text-left p-3 rounded-xl border transition ${selectedClass?._id === cls._id ? 'bg-blue-900/40 border-blue-500 text-white' : 'bg-gray-900/60 border-gray-700 text-gray-300 hover:border-gray-500'}`}
+                            >
+                                <p className="font-bold">{cls.name}</p>
+                                <p className="text-xs text-gray-400">Section {cls.section}</p>
+                            </button>
+                        ))}
+                        {classes.length === 0 && <p className="text-sm text-gray-500 italic">No classes assigned yet.</p>}
+                    </div>
 
-                        <div className="flex flex-col md:flex-row items-start md:items-center gap-8 md:gap-12">
-                            {/* Avatar */}
-                            <div className="relative group">
-                                <div className="absolute -inset-0.5 bg-gradient-to-br from-green-500 to-teal-500 rounded-full opacity-75 group-hover:opacity-100 transition duration-500 blur"></div>
-                                <div className="relative w-32 h-32 rounded-full bg-gray-900 flex items-center justify-center overflow-hidden border-4 border-gray-800">
-                                    <BsPersonCircle className="w-full h-full text-gray-300" />
-                                </div>
-                                <div className="absolute bottom-2 right-2 w-6 h-6 bg-green-500 border-4 border-gray-900 rounded-full z-10"></div>
-                            </div>
-
-                            {/* Info */}
-                            <div className="flex-1 w-full">
-                                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-                                    <div>
-                                        <h2 className="text-4xl md:text-5xl font-black text-white tracking-tight mb-2">
-                                            {teacher?.username || 'Welcome Faculty'}
-                                        </h2>
-                                        <div className="flex items-center gap-3">
-                                            <span className="px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20 text-green-400 text-xs font-bold uppercase tracking-wider">
-                                                ID: {teacher?._id?.slice(-6).toUpperCase() || '...'}
-                                            </span>
-                                            <span className="h-1 w-1 bg-gray-500 rounded-full"></span>
-                                            <span className="text-gray-400 text-sm font-medium">{teacher?.subject || 'Subject N/A'}</span>
-                                        </div>
-                                    </div>
-                                    <div className="hidden md:block text-right">
-                                        <div className="flex items-center justify-end gap-2 mb-1">
-                                            <BsJournalBookmarkFill className="text-green-500" />
-                                            <p className="text-xs font-bold text-gray-500 uppercase tracking-widest">Classes Assigned</p>
-                                        </div>
-                                        <p className="text-3xl font-bold text-white">{classes.length}</p>
-                                    </div>
-                                </div>
-
-                                {/* Divider */}
-                                <div className="h-px w-full bg-gray-700/50 mb-6"></div>
-
-                                {/* Quick Stats Grid */}
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-8">
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-1 text-gray-400">
-                                            <BsEnvelopeFill size={14} />
-                                            <span className="text-xs font-bold uppercase tracking-wider">Email</span>
-                                        </div>
-                                        <p className="text-white font-medium truncate" title={teacher?.email}>
-                                            {teacher?.email || 'N/A'}
-                                        </p>
-                                    </div>
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-1 text-gray-400">
-                                            <BsTelephoneFill size={14} />
-                                            <span className="text-xs font-bold uppercase tracking-wider">Contact</span>
-                                        </div>
-                                        <p className="text-white font-medium font-mono">{teacher?.contact || 'N/A'}</p>
-                                    </div>
-                                    <div>
-                                        <div className="flex items-center gap-2 mb-1 text-gray-400">
-                                            <BsCalendarCheck size={14} />
-                                            <span className="text-xs font-bold uppercase tracking-wider">Status</span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <span className="w-2 h-2 bg-green-500 rounded-full"></span>
-                                            <span className="text-green-400 font-bold text-sm">Active Faculty</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
+                    {/* Main Area */}
+                    <div className="md:col-span-9 bg-gray-800 border border-gray-700 rounded-2xl p-6 space-y-5">
+                        {/* Tabs */}
+                        <div className="flex flex-wrap gap-2 border-b border-gray-700 pb-3">
+                            {['attendance', 'performance', 'homework', 'notice', 'timetable'].map((tab) => (
+                                <button
+                                    key={tab}
+                                    onClick={() => setActiveTab(tab)}
+                                    className={`px-4 py-1.5 rounded-lg text-sm font-bold capitalize transition ${activeTab === tab ? 'bg-blue-600 text-white' : 'bg-gray-900 text-gray-400 hover:text-white'}`}
+                                >
+                                    {tab === 'notice' ? 'Class Notice' : tab}
+                                </button>
+                            ))}
+                            {selectedClass && (
+                                <button
+                                    onClick={() => navigate(`/teacher/class/${selectedClass._id}/marks`)}
+                                    className="ml-auto px-4 py-1.5 rounded-lg text-sm font-bold bg-green-600 hover:bg-green-500 text-white"
+                                >
+                                    Manage Marks
+                                </button>
+                            )}
                         </div>
-                    </div>
-                </div>
 
-                {/* Dashboard Operations */}
-                <div className="lg:col-span-12">
-                    <div className="text-center mb-6 relative">
-                        <h3 className="text-2xl font-bold text-gray-400 uppercase tracking-[0.2em] relative z-10 inline-block bg-gray-900 px-4">Class Operations</h3>
-                        <div className="absolute top-1/2 left-0 w-full h-px bg-gray-700 z-0"></div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                        {/* Sidebar: List of Classes */}
-                        <div className="md:col-span-4 bg-gray-800 rounded-xl shadow-lg border border-gray-700 overflow-hidden flex flex-col h-[500px]">
-                            <div className="bg-gray-750 p-4 border-b border-gray-700 font-bold text-white flex items-center justify-between">
-                                <span className="flex items-center gap-2"><BsBookHalf /> Assigned Classes</span>
-                                <span className="bg-blue-600 text-xs px-2 py-1 rounded-full">{classes.length}</span>
+                        {activeTab === 'timetable' ? (
+                            <div className="overflow-x-auto">
+                                <table className="min-w-full text-left text-sm">
+                                    <thead className="bg-gray-900 text-gray-400 uppercase text-xs">
+                                        <tr><th className="p-3">Day</th><th className="p-3">Period</th><th className="p-3">Time</th><th className="p-3">Class</th><th className="p-3">Subject</th></tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-gray-700">
+                                        {timetable.map((t) => (
+                                            <tr key={t._id}>
+                                                <td className="p-3 font-bold text-white">{t.dayOfWeek}</td>
+                                                <td className="p-3">P{t.period}</td>
+                                                <td className="p-3 text-gray-400">{t.startTime} - {t.endTime}</td>
+                                                <td className="p-3">{t.class_id ? `${t.class_id.name}-${t.class_id.section}` : '-'}</td>
+                                                <td className="p-3 text-blue-300">{t.subject_id?.name || '-'}</td>
+                                            </tr>
+                                        ))}
+                                        {timetable.length === 0 && <tr><td colSpan="5" className="p-6 text-center text-gray-500">No timetable entries assigned yet.</td></tr>}
+                                    </tbody>
+                                </table>
                             </div>
-                            <div className="overflow-y-auto flex-1 p-4 space-y-3 custom-scrollbar">
-                                {classes.map(cls => (
-                                    <div
-                                        key={cls._id}
-                                        className={`p-4 rounded-lg border cursor-pointer transition-all duration-200 group ${selectedClass?._id === cls._id ? 'bg-blue-900/40 border-blue-500 shadow-blue-500/20 shadow-md' : 'bg-gray-700/50 border-gray-600 hover:bg-gray-700 hover:border-gray-500'}`}
-                                        onClick={() => handleClassSelect(cls)}
-                                    >
-                                        <div className="flex justify-between items-center mb-2">
-                                            <h4 className="font-bold text-white text-lg group-hover:text-blue-300 transition-colors">{cls.name}</h4>
-                                            <span className="text-xs bg-gray-900 text-gray-400 px-2 py-1 rounded border border-gray-700">Sec: {cls.section}</span>
-                                        </div>
-                                        <div className="flex gap-2 mt-3">
-                                            <span className="text-xs text-green-400 flex items-center gap-1"><BsCheckCircleFill size={10} /> Attendance</span>
-                                            <span className="text-xs text-gray-500">|</span>
-                                            <span className="text-xs text-blue-400 flex items-center gap-1"><BsPencilSquare size={10} /> Marks</span>
-                                        </div>
-                                    </div>
-                                ))}
-                                {classes.length === 0 && (
-                                    <div className="text-center text-gray-500 italic mt-10 p-4 border-2 border-dashed border-gray-700 rounded-lg">
-                                        No classes found assigned to your ID.
+                        ) : !selectedClass ? (
+                            <p className="text-center text-gray-400 py-16">Select a class from the left to manage attendance, performance, homework, and notices.</p>
+                        ) : activeTab === 'attendance' ? (
+                            <div className="space-y-4">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <BsCalendarCheck className="text-green-400" />
+                                    <input type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} className="bg-gray-900 border border-gray-600 text-white text-sm rounded px-3 py-1.5" />
+                                    <button onClick={() => handleMarkAllPresent(null)} className="bg-green-700 hover:bg-green-600 text-xs font-bold px-3 py-2 rounded-lg">Mark All Present (P1–P6)</button>
+                                    <button onClick={() => setShowHistory((v) => !v)} className="ml-auto flex items-center gap-1 text-xs text-blue-300 hover:text-white">
+                                        <BsClockHistory /> {showHistory ? 'Hide' : 'Show'} Edit History ({attendanceHistory.length})
+                                    </button>
+                                </div>
+
+                                <div className="overflow-x-auto rounded-xl border border-gray-700">
+                                    <table className="w-full text-left text-sm">
+                                        <thead className="bg-gray-900 text-gray-400 text-xs uppercase">
+                                            <tr>
+                                                <th className="p-3">Roll</th>
+                                                <th className="p-3">Name</th>
+                                                {[1, 2, 3, 4, 5, 6].map((p) => (
+                                                    <th key={p} className="p-3 text-center">
+                                                        <div>P{p}</div>
+                                                        <button onClick={() => handleMarkAllPresent(p)} className="text-[10px] text-green-400 hover:underline font-normal">All P</button>
+                                                    </th>
+                                                ))}
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-700">
+                                            {students.map((student) => (
+                                                <tr key={student._id}>
+                                                    <td className="p-3 font-mono text-gray-400">{student.roll}</td>
+                                                    <td className="p-3 font-medium text-white">{student.username}</td>
+                                                    {[1, 2, 3, 4, 5, 6].map((p) => {
+                                                        const val = attendanceStatus[`${student._id}-${p}`];
+                                                        return (
+                                                            <td key={p} className="p-2 text-center">
+                                                                <div className="flex flex-col items-center gap-1">
+                                                                    <button onClick={() => handleAttendanceChange(student._id, p, 'Present')} className={`w-7 h-7 rounded-full border text-[10px] font-bold ${val === 'Present' ? 'bg-green-600 border-green-600 text-white' : 'border-gray-600 text-gray-500'}`}>P</button>
+                                                                    <button onClick={() => handleAttendanceChange(student._id, p, 'Absent')} className={`w-7 h-7 rounded-full border text-[10px] font-bold ${val === 'Absent' ? 'bg-red-600 border-red-600 text-white' : 'border-gray-600 text-gray-500'}`}>A</button>
+                                                                </div>
+                                                            </td>
+                                                        );
+                                                    })}
+                                                </tr>
+                                            ))}
+                                            {students.length === 0 && <tr><td colSpan="8" className="p-6 text-center text-gray-500">No students found in this section.</td></tr>}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {showHistory && (
+                                    <div className="bg-gray-900 border border-gray-700 rounded-xl p-4 space-y-2 max-h-56 overflow-y-auto text-xs">
+                                        {attendanceHistory.length === 0 ? (
+                                            <p className="text-gray-500">No edits recorded for this date.</p>
+                                        ) : (
+                                            attendanceHistory.map((h, i) => (
+                                                <div key={i} className="flex justify-between text-gray-300 border-b border-gray-800 pb-1">
+                                                    <span>P{h.period}: {h.previousStatus || 'unset'} → <b>{h.newStatus}</b> ({h.changedBy})</span>
+                                                    <span className="text-gray-500">{new Date(h.changedAt).toLocaleString()}</span>
+                                                </div>
+                                            ))
+                                        )}
                                     </div>
                                 )}
                             </div>
-                        </div>
-
-                        {/* Main Interaction Area */}
-                        <div className="md:col-span-8 bg-gray-800 rounded-xl shadow-lg border border-gray-700 overflow-hidden flex flex-col min-h-[500px]">
-                            {selectedClass ? (
-                                <>
-                                    <div className="bg-gradient-to-r from-gray-800 to-gray-750 p-6 border-b border-gray-700 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                                        <div>
-                                            <h3 className="text-xl font-bold text-white flex items-center gap-2">
-                                                <span className="bg-blue-600 w-2 h-6 rounded-sm"></span>
-                                                {selectedClass.name} - Section {selectedClass.section}
-                                            </h3>
-                                            <p className="text-sm text-gray-400 ml-4 mt-1">Manage attendance and marks for this class.</p>
-                                        </div>
-
-                                        <div className="flex gap-3">
-                                            <button
-                                                onClick={() => navigate(`/teacher/class/${selectedClass._id}/marks`)}
-                                                className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-lg shadow-blue-500/30 transition transform hover:-translate-y-0.5"
-                                            >
-                                                Manage Marks
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <div className="p-6 bg-gray-800/50">
-                                        <div className="bg-gray-900 rounded-lg p-4 border border-gray-700 mb-6 flex flex-wrap items-center gap-4">
-                                            <div className="flex items-center gap-2 text-gray-300">
-                                                <BsCalendarCheck className="text-green-500" />
-                                                <span className="font-semibold text-sm">Attendance Date:</span>
-                                            </div>
-                                            <input
-                                                type="date"
-                                                value={attendanceDate}
-                                                onChange={(e) => setAttendanceDate(e.target.value)}
-                                                className="bg-gray-800 border border-gray-600 text-white text-sm rounded px-3 py-1.5 focus:ring-2 focus:ring-green-500 outline-none hover:border-gray-500 transition"
-                                            />
-                                        </div>
-
-                                        <div className="bg-gray-900 rounded-xl border border-gray-700 overflow-hidden shadow-inner">
-                                            <div className="overflow-x-auto">
-                                                <table className="w-full text-left">
-                                                    <thead className="bg-gray-950 text-gray-400 text-xs uppercase tracking-wider">
-                                                        <tr>
-                                                            <th className="p-4 font-semibold border-b border-gray-800">Roll No</th>
-                                                            <th className="p-4 font-semibold border-b border-gray-800">Student Name</th>
-                                                            {[1, 2, 3, 4, 5, 6].map(p => (
-                                                                <th key={p} className="p-4 font-semibold border-b border-gray-800 text-center">P{p}</th>
-                                                            ))}
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody className="divide-y divide-gray-800">
-                                                        {students.map(student => (
-                                                            <tr key={student._id} className="hover:bg-gray-800/80 transition duration-150 group">
-                                                                <td className="p-4 text-gray-400 font-mono text-sm">{student.roll}</td>
-                                                                <td className="p-4 text-white font-medium">{student.username}</td>
-                                                                {[1, 2, 3, 4, 5, 6].map(p => (
-                                                                    <td key={p} className="p-4 text-center">
-                                                                        <div className="flex flex-col items-center gap-1">
-                                                                            <button
-                                                                                onClick={() => handleAttendanceChange(student._id, p, 'Present')}
-                                                                                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all text-[10px] font-bold ${attendanceStatus[`${student._id}-${p}`] === 'Present' ? 'bg-green-600 border-green-600 text-white shadow-lg shadow-green-500/40' : 'bg-transparent border-gray-600 text-gray-500 hover:border-green-500 hover:text-green-400'}`}
-                                                                                title="Mark Present"
-                                                                            >
-                                                                                P
-                                                                            </button>
-                                                                            <button
-                                                                                onClick={() => handleAttendanceChange(student._id, p, 'Absent')}
-                                                                                className={`w-8 h-8 rounded-full border flex items-center justify-center transition-all text-[10px] font-bold ${attendanceStatus[`${student._id}-${p}`] === 'Absent' ? 'bg-red-600 border-red-600 text-white shadow-lg shadow-red-500/40' : 'bg-transparent border-gray-600 text-gray-500 hover:border-red-500 hover:text-red-400'}`}
-                                                                                title="Mark Absent"
-                                                                            >
-                                                                                A
-                                                                            </button>
-                                                                        </div>
-                                                                    </td>
-                                                                ))}
-                                                            </tr>
-                                                        ))}
-                                                        {students.length === 0 && (
-                                                            <tr>
-                                                                <td colSpan="8" className="p-8 text-center text-gray-500 italic">No students found in this class section.</td>
-                                                            </tr>
-                                                        )}
-                                                    </tbody>
-                                                </table>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                <div className="flex flex-col items-center justify-center h-full p-10 text-center opacity-60">
-                                    <div className="w-24 h-24 bg-gray-700 rounded-full flex items-center justify-center mb-4 text-4xl">📚</div>
-                                    <h3 className="text-xl font-bold text-gray-300">No Class Selected</h3>
-                                    <p className="text-gray-500 mt-2 max-w-xs">Click on a class from the sidebar to manage attendance and view student details.</p>
+                        ) : activeTab === 'performance' ? (
+                            <div className="space-y-6">
+                                <div className="flex items-center gap-3">
+                                    <label className="text-sm text-gray-300">Low attendance threshold (%):</label>
+                                    <input type="number" min="1" max="100" value={threshold} onChange={(e) => setThreshold(Number(e.target.value) || 75)} className="w-24 bg-gray-900 border border-gray-600 rounded px-3 py-1 text-white" />
                                 </div>
-                            )}
-                        </div>
+                                <div>
+                                    <h4 className="font-bold text-red-400 mb-2">Low Attendance Students (&lt; {threshold}%)</h4>
+                                    {analytics?.lowAttendance?.length > 0 ? (
+                                        <ul className="space-y-2 text-sm">
+                                            {analytics.lowAttendance.map((s) => (
+                                                <li key={s._id} className="bg-red-950/40 border border-red-700/40 rounded-lg p-3 flex justify-between">
+                                                    <span>{s.username} ({s.roll})</span>
+                                                    <span className="font-bold text-red-300">{s.percentage}% ({s.present}/{s.total})</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : <p className="text-sm text-gray-400">No students below {threshold}%.</p>}
+                                </div>
+                                <div>
+                                    <h4 className="font-bold text-blue-300 mb-2">Subject Averages</h4>
+                                    {analytics?.subjectPerformance?.length > 0 ? (
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                            {analytics.subjectPerformance.map((p, i) => (
+                                                <div key={i} className="bg-gray-900 border border-gray-700 rounded-lg p-4">
+                                                    <p className="font-bold text-white">{p.subject} <span className="text-xs text-gray-400">({p.exam_type})</span></p>
+                                                    <p className="text-2xl font-extrabold text-blue-400 mt-1">{p.averagePercent}%</p>
+                                                    <p className="text-xs text-gray-500">{p.studentsGraded} student(s) graded</p>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : <p className="text-sm text-gray-400">No marks recorded yet for this class.</p>}
+                                </div>
+                            </div>
+                        ) : activeTab === 'homework' ? (
+                            <div className="space-y-5">
+                                <form onSubmit={handleCreateHomework} className="bg-gray-900 border border-gray-700 rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <input className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm" placeholder="Title *" value={hwForm.title} onChange={(e) => setHwForm({ ...hwForm, title: e.target.value })} required />
+                                    <input className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm" placeholder="Subject" value={hwForm.subject} onChange={(e) => setHwForm({ ...hwForm, subject: e.target.value })} />
+                                    <input type="date" className="bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm" value={hwForm.dueDate} onChange={(e) => setHwForm({ ...hwForm, dueDate: e.target.value })} required />
+                                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setHwFile(e.target.files?.[0] || null)} className="bg-gray-800 border border-gray-600 rounded px-3 py-1.5 text-xs" />
+                                    <textarea className="md:col-span-2 bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm" placeholder="Instructions..." value={hwForm.description} onChange={(e) => setHwForm({ ...hwForm, description: e.target.value })} />
+                                    <button type="submit" className="md:col-span-2 bg-blue-600 hover:bg-blue-500 rounded-lg py-2 font-bold text-sm">Post Homework</button>
+                                </form>
+                                <div className="space-y-3">
+                                    {homeworkList.map((hw) => (
+                                        <div key={hw._id} className="bg-gray-900 border border-gray-700 rounded-xl p-4 flex justify-between items-start gap-4">
+                                            <div>
+                                                <p className="font-bold text-white">{hw.title} {hw.subject && <span className="text-xs text-blue-300">({hw.subject})</span>}</p>
+                                                <p className="text-sm text-gray-300 mt-1">{hw.description}</p>
+                                                <p className="text-xs text-gray-500 mt-1">Due: {new Date(hw.dueDate).toLocaleDateString()}</p>
+                                            </div>
+                                            <button onClick={() => handleDeleteHomework(hw._id)} className="text-xs text-red-400 hover:text-red-300">Delete</button>
+                                        </div>
+                                    ))}
+                                    {homeworkList.length === 0 && <p className="text-sm text-gray-500">No homework posted for this class yet.</p>}
+                                </div>
+                            </div>
+                        ) : (
+                            <form onSubmit={handleSendClassNotice} className="space-y-3">
+                                <h4 className="font-bold text-white">Send Notice to {selectedClass.name} - {selectedClass.section}</h4>
+                                <textarea
+                                    className="w-full bg-gray-900 border border-gray-600 rounded-xl p-3 text-white h-28"
+                                    placeholder="Write a notice for all students in this class..."
+                                    value={noticeText}
+                                    onChange={(e) => setNoticeText(e.target.value)}
+                                    required
+                                />
+                                <button type="submit" className="bg-blue-600 hover:bg-blue-500 px-6 py-2 rounded-lg font-bold text-sm flex items-center gap-2">
+                                    <BsCheckCircleFill /> Send Notice
+                                </button>
+                            </form>
+                        )}
                     </div>
                 </div>
             </main>
-
-            <style>{`
-                @keyframes marquee {
-                    0% { transform: translateX(100%); }
-                    100% { transform: translateX(-100%); }
-                }
-                .animate-marquee {
-                    display: inline-block;
-                    animation: marquee 25s linear infinite;
-                }
-                /* Custom scrollbar for sidebar */
-                .custom-scrollbar::-webkit-scrollbar {
-                  width: 6px;
-                }
-                .custom-scrollbar::-webkit-scrollbar-track {
-                  background: #1f2937; 
-                }
-                .custom-scrollbar::-webkit-scrollbar-thumb {
-                  background: #4b5563; 
-                  border-radius: 3px;
-                }
-                .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-                  background: #6b7280; 
-                }
-            `}</style>
-        </div >
+        </div>
     );
 };
 
