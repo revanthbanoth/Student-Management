@@ -12,6 +12,8 @@ const HallTicket = () => {
     const { user } = useAuth();
     const [exam, setExam] = useState(null);
     const [student, setStudent] = useState(null);
+    const [settings, setSettings] = useState(null);
+    const [subjects, setSubjects] = useState([]);
     const [error, setError] = useState('');
     const componentRef = useRef();
 
@@ -30,10 +32,10 @@ const HallTicket = () => {
                 setError(err.response?.data?.message || 'Unable to load hall ticket.');
             });
 
-        // Fetch Student Details
-        api.get(`/student/student/${studentId}`)
-            .then(res => setStudent(res.data))
-            .catch(err => console.error(err));
+        // Fetch Student Details, school settings, and subject codes
+        api.get(`/student/student/${studentId}`).then(res => setStudent(res.data)).catch(err => console.error(err));
+        api.get('/settings').then(res => setSettings(res.data)).catch(() => {});
+        api.get('/subject').then(res => setSubjects(res.data)).catch(() => {});
     }, [examId, user?.id]);
 
     const handlePrint = useReactToPrint({
@@ -91,11 +93,11 @@ const HallTicket = () => {
                     {/* Header */}
                     <div className="border-b-4 border-black pb-4 mb-8 text-center relative z-10">
                         <div className="flex items-center justify-center gap-4 mb-2">
-                            <img src={logo} alt="Logo" className="h-20 w-20 object-contain" />
+                            <img src={settings?.logoUrl || logo} alt="Logo" className="h-20 w-20 object-contain" />
                             <div>
-                                <h1 className="text-3xl font-bold uppercase tracking-wider">University Name</h1>
-                                <p className="text-sm font-semibold mt-1">UGC Autonomous | Accredited with 'A' Grade</p>
-                                <p className="text-xs mt-0.5">Campus Road, City - 500001</p>
+                                <h1 className="text-3xl font-bold uppercase tracking-wider">{settings?.schoolName || 'Campus Nexus High School'}</h1>
+                                <p className="text-sm font-semibold mt-1">{settings?.subtitle || 'Academic Excellence Portal'}</p>
+                                <p className="text-xs mt-0.5">{settings?.address || 'Campus Road, City - 500001'}</p>
                             </div>
                         </div>
                         <h2 className="text-2xl font-black uppercase mt-6 bg-black text-white inline-block px-8 py-1">
@@ -121,14 +123,17 @@ const HallTicket = () => {
                             </div>
                             <div className="flex">
                                 <span className="font-bold w-32">Exam Center:</span>
-                                <span>Main Campus, Block B</span>
+                                <span>{settings?.examCentre || 'Main Campus, Block B'}</span>
                             </div>
                         </div>
 
                         {/* Photo Box */}
-                        <div className="w-32 h-40 border-2 border-black flex flex-col items-center justify-center text-xs text-center ml-4">
-                            {/* Placeholder for real photo if available */}
-                            <span className="opacity-50">Affix Recent<br />Passport Photo</span>
+                        <div className="w-32 h-40 border-2 border-black flex flex-col items-center justify-center text-xs text-center ml-4 overflow-hidden">
+                            {student.photoUrl ? (
+                                <img src={student.photoUrl} alt={student.username} className="w-full h-full object-cover" />
+                            ) : (
+                                <span className="opacity-50">Affix Recent<br />Passport Photo</span>
+                            )}
                         </div>
                     </div>
 
@@ -146,15 +151,18 @@ const HallTicket = () => {
                                 </tr>
                             </thead>
                             <tbody>
-                                {exam.timetable.map((t, idx) => (
-                                    <tr key={idx}>
-                                        <td className="border border-black px-4 py-3 font-bold">{new Date(t.date).toLocaleDateString()}</td>
-                                        <td className="border border-black px-4 py-3">{t.time}</td>
-                                        <td className="border border-black px-4 py-3 text-center">{100 + idx}</td> {/* Dummy code */}
-                                        <td className="border border-black px-4 py-3 uppercase">{t.subject}</td>
-                                        <td className="border border-black px-4 py-3"></td>
-                                    </tr>
-                                ))}
+                                {exam.timetable.map((t, idx) => {
+                                    const matchedSub = subjects.find((s) => s.name?.toLowerCase() === t.subject?.toLowerCase());
+                                    return (
+                                        <tr key={idx}>
+                                            <td className="border border-black px-4 py-3 font-bold">{new Date(t.date).toLocaleDateString()}</td>
+                                            <td className="border border-black px-4 py-3">{t.time}</td>
+                                            <td className="border border-black px-4 py-3 text-center">{matchedSub?.code || `${100 + idx}`}</td>
+                                            <td className="border border-black px-4 py-3 uppercase">{t.subject}</td>
+                                            <td className="border border-black px-4 py-3"></td>
+                                        </tr>
+                                    );
+                                })}
                             </tbody>
                         </table>
                     </div>

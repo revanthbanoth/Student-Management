@@ -31,6 +31,7 @@ const TeacherDashboard = () => {
     const [hwFile, setHwFile] = useState(null);
 
     const [noticeText, setNoticeText] = useState('');
+    const [leaveRequests, setLeaveRequests] = useState([]);
     const [timetable, setTimetable] = useState([]);
     const [notifications, setNotifications] = useState([]);
     const [feedback, setFeedback] = useState({ type: '', text: '' });
@@ -95,9 +96,30 @@ const TeacherDashboard = () => {
         }
     }, [selectedClass]);
 
+    const loadLeaves = useCallback(async () => {
+        if (!selectedClass) return;
+        try {
+            const res = await api.get(`/leave/class/${selectedClass._id}`);
+            setLeaveRequests(res.data);
+        } catch (err) {
+            console.error(err);
+        }
+    }, [selectedClass]);
+
     useEffect(() => { loadAttendance(); }, [loadAttendance]);
     useEffect(() => { if (activeTab === 'performance') loadAnalytics(); }, [activeTab, loadAnalytics]);
     useEffect(() => { if (activeTab === 'homework') loadHomework(); }, [activeTab, loadHomework]);
+    useEffect(() => { if (activeTab === 'leaves') loadLeaves(); }, [activeTab, loadLeaves]);
+
+    const handleReviewLeave = async (leaveId, status) => {
+        try {
+            await api.put(`/leave/${leaveId}/review`, { status });
+            setFeedback({ type: 'success', text: `Leave request ${status.toLowerCase()}.` });
+            loadLeaves();
+        } catch (err) {
+            setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to update leave request.' });
+        }
+    };
 
     const handleAttendanceChange = async (studentId, period, status) => {
         setAttendanceStatus((prev) => ({ ...prev, [`${studentId}-${period}`]: status }));
@@ -247,7 +269,7 @@ const TeacherDashboard = () => {
                     <div className="md:col-span-9 bg-gray-800 border border-gray-700 rounded-2xl p-6 space-y-5">
                         {/* Tabs */}
                         <div className="flex flex-wrap gap-2 border-b border-gray-700 pb-3">
-                            {['attendance', 'performance', 'homework', 'notice', 'timetable'].map((tab) => (
+                            {['attendance', 'performance', 'homework', 'leaves', 'notice', 'timetable'].map((tab) => (
                                 <button
                                     key={tab}
                                     onClick={() => setActiveTab(tab)}
@@ -408,6 +430,29 @@ const TeacherDashboard = () => {
                                     ))}
                                     {homeworkList.length === 0 && <p className="text-sm text-gray-500">No homework posted for this class yet.</p>}
                                 </div>
+                            </div>
+                        ) : activeTab === 'leaves' ? (
+                            <div className="space-y-3">
+                                {leaveRequests.map((lv) => (
+                                    <div key={lv._id} className="bg-gray-900 border border-gray-700 rounded-xl p-4 flex flex-wrap justify-between items-start gap-4">
+                                        <div>
+                                            <p className="font-bold text-white">{lv.student_id?.username || 'Student'} ({lv.student_id?.roll || '-'})</p>
+                                            <p className="text-xs text-gray-400">{new Date(lv.fromDate).toLocaleDateString()} – {new Date(lv.toDate).toLocaleDateString()}</p>
+                                            <p className="text-sm text-gray-300 mt-1">{lv.reason}</p>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            {lv.status === 'Pending' ? (
+                                                <>
+                                                    <button onClick={() => handleReviewLeave(lv._id, 'Approved')} className="bg-green-600 hover:bg-green-500 px-3 py-1.5 rounded-lg text-xs font-bold">Approve</button>
+                                                    <button onClick={() => handleReviewLeave(lv._id, 'Rejected')} className="bg-red-600 hover:bg-red-500 px-3 py-1.5 rounded-lg text-xs font-bold">Reject</button>
+                                                </>
+                                            ) : (
+                                                <span className={`text-xs px-3 py-1 rounded-full font-bold ${lv.status === 'Approved' ? 'bg-green-900/40 text-green-300' : 'bg-red-900/40 text-red-300'}`}>{lv.status}</span>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                                {leaveRequests.length === 0 && <p className="text-sm text-gray-500">No leave requests for this class.</p>}
                             </div>
                         ) : (
                             <form onSubmit={handleSendClassNotice} className="space-y-3">
