@@ -11,31 +11,51 @@ const HallTicket = () => {
     const navigate = useNavigate();
     const [exam, setExam] = useState(null);
     const [student, setStudent] = useState(null);
+    const [error, setError] = useState('');
     const componentRef = useRef();
 
     useEffect(() => {
         const studentId = localStorage.getItem('userId');
 
-        // Fetch Exam Details
-        axios.get(`${API_URL}/exam/all`) // Use existing all route and filter or create new single route. Filtering for now to save time.
-            .then(res => {
-                const foundExam = res.data.find(e => e._id === examId);
-                setExam(foundExam);
-            })
-            .catch(err => console.error(err));
+        if (!studentId) {
+            setError('Please log in as a student to view your hall ticket.');
+            return;
+        }
+
+        // Fetch Exam Details with server-side release & block check
+        axios.get(`${API_URL}/exam/hallticket/${examId}/student/${studentId}`)
+            .then(res => setExam(res.data.exam))
+            .catch(err => {
+                setError(err.response?.data?.message || 'Unable to load hall ticket.');
+            });
 
         // Fetch Student Details
-        if (studentId) {
-            axios.get(`${API_URL}/student/student/${studentId}`)
-                .then(res => setStudent(res.data))
-                .catch(err => console.error(err));
-        }
+        axios.get(`${API_URL}/student/student/${studentId}`)
+            .then(res => setStudent(res.data))
+            .catch(err => console.error(err));
     }, [examId]);
 
     const handlePrint = useReactToPrint({
-        content: () => componentRef.current,
+        contentRef: componentRef,
         documentTitle: `HallTicket_${student?.roll || 'Student'}`,
     });
+
+    if (error) {
+        return (
+            <div className="min-h-screen bg-gray-900 flex flex-col items-center justify-center text-white p-6 text-center">
+                <div className="bg-red-900/40 border border-red-500/40 rounded-2xl p-8 max-w-md">
+                    <h2 className="text-2xl font-bold text-red-300 mb-3">Hall Ticket Unavailable</h2>
+                    <p className="text-gray-200 mb-6">{error}</p>
+                    <button
+                        onClick={() => navigate(-1)}
+                        className="inline-flex items-center gap-2 bg-gray-700 hover:bg-gray-600 px-6 py-2 rounded-lg font-bold transition"
+                    >
+                        <BsArrowLeft /> Go Back
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     if (!exam || !student) {
         return <div className="min-h-screen bg-gray-900 flex items-center justify-center text-white">Loading Hall Ticket...</div>;
@@ -143,7 +163,7 @@ const HallTicket = () => {
                         <h3 className="font-bold text-md mb-2">Instructions to Candidates:</h3>
                         <ul className="list-disc list-inside text-xs space-y-1 text-justify leading-relaxed">
                             <li>Candidates must present this Hall Ticket and a valid ID proof for verification at the entrance.</li>
-                            <li>Candidates should report to the exam center at least 30 months before the scheduled time.</li>
+                            <li>Candidates should report to the exam center at least 30 minutes before the scheduled time.</li>
                             <li>Electronic gadgets, smartwatches, and programmable calculators are strictly prohibited.</li>
                             <li>No candidate will be allowed to leave the examination hall before half of the duration is completed.</li>
                             <li>Malpractice of any kind will attract severe disciplinary action.</li>

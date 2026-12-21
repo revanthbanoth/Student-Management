@@ -25,8 +25,8 @@ const AddMarks = () => {
 
                 if (cls && cls.name) {
                     setClassName(`${cls.name} (${cls.section})`);
-                    // Fetch students based on the class name (which represents grade)
-                    const studentsRes = await axios.get(`${API_URL}/student/students/grade/${cls.name}`);
+                    // Fetch students matching both grade and section
+                    const studentsRes = await axios.get(`${API_URL}/student/students/grade/${encodeURIComponent(cls.name)}/section/${encodeURIComponent(cls.section)}`);
                     setStudents(studentsRes.data);
                 }
             } catch (err) {

@@ -46,7 +46,7 @@ const AddStudent = () => {
                 roll,
                 grade,
                 section,
-                // password, // We might not want to update password here unless provided
+                gender,
             })
                 .then(res => {
                     if (res.data.updated) {
@@ -142,22 +142,20 @@ const AddStudent = () => {
                             required
                         />
                     </div>
-                    {!id && ( // Gender
-                        <div>
-                            <label className="block text-gray-300 text-sm font-bold mb-2">Gender</label>
-                            <select
-                                className="w-full px-3 py-2 bg-gray-700 border border-gray-600 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                                value={gender}
-                                onChange={(e) => setGender(e.target.value)}
-                                required
-                            >
-                                <option value="">Select Gender</option>
-                                <option value="Male">Male</option>
-                                <option value="Female">Female</option>
-                                <option value="Other">Other</option>
-                            </select>
-                        </div>
-                    )}
+                    <div>
+                        <label className="block text-gray-300 text-sm font-bold mb-2">Gender</label>
+                        <select
+                            className="w-full px-3 py-2 bg-gray-700 border border-gray-600 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            value={gender}
+                            onChange={(e) => setGender(e.target.value)}
+                            required
+                        >
+                            <option value="">Select Gender</option>
+                            <option value="Male">Male</option>
+                            <option value="Female">Female</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
                     <button
                         type="submit"
                         className="w-full bg-blue-600 text-white font-bold py-2 px-4 rounded hover:bg-blue-700 transition duration-300 shadow-md transform hover:scale-105"
