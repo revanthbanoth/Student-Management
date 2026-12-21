@@ -1,185 +1,198 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { BsBell, BsCheckCircleFill, BsClock, BsFileEarmarkText } from 'react-icons/bs';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate } from 'react-router-dom';
-import { BsArrowLeft, BsBellFill, BsCheckCircleFill, BsClock, BsFileEarmarkText } from 'react-icons/bs';
+import BackButton from './BackButton';
 
 const ViewNotifications = () => {
-    const [notifications, setNotifications] = useState([]);
-    const [selectedNotification, setSelectedNotification] = useState(null);
-    const navigate = useNavigate();
-    const { user } = useAuth();
-    const role = user?.role;
-    const userId = user?.id;
+  const [notifications, setNotifications] = useState([]);
+  const [selectedNotification, setSelectedNotification] = useState(null);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const role = user?.role;
+  const userId = user?.id;
 
-    useEffect(() => {
-        if (userId && role) {
-            api.get(`/notification/user/${role}/${userId}`)
-                .then(res => setNotifications(res.data))
-                .catch(err => console.log(err));
-        }
-    }, [role, userId]);
+  useEffect(() => {
+    if (userId && role) {
+      api.get(`/notification/user/${role}/${userId}`)
+        .then((res) => setNotifications(res.data))
+        .catch((err) => console.log(err));
+    }
+  }, [role, userId]);
 
-    const handleNotificationClick = async (notification) => {
-        setSelectedNotification(notification);
-        if (!notification.isRead) {
-            try {
-                await api.put(`/notification/read/${notification._id}`);
-                setNotifications(prev => prev.map(n => n._id === notification._id ? { ...n, isRead: true } : n));
-            } catch (err) {
-                console.error(err);
-            }
-        }
-    };
+  const handleNotificationClick = async (notification) => {
+    setSelectedNotification(notification);
+    if (!notification.isRead) {
+      try {
+        await api.put(`/notification/read/${notification._id}`);
+        setNotifications((prev) =>
+          prev.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n))
+        );
+      } catch (err) {
+        console.error(err);
+      }
+    }
+  };
 
-    const closePopup = () => {
-        setSelectedNotification(null);
-    };
-
-    return (
-        <div className="min-h-screen bg-gray-900 text-white p-6 md:p-12 font-sans relative">
-            {/* Detail Modal */}
-            {selectedNotification && (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-md animate-in fade-in duration-300 p-4">
-                    <div className="bg-gray-800 border border-gray-600 rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col transform scale-100 transition-transform">
-                        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 p-6 flex justify-between items-center">
-                            <h3 className="text-2xl font-bold text-white flex items-center gap-3">
-                                <BsBellFill /> Notification Details
-                            </h3>
-                            <button onClick={closePopup} className="text-white/80 hover:text-white text-2xl">&times;</button>
-                        </div>
-
-                        <div className="p-8 overflow-y-auto max-h-[70vh]">
-                            <div className="flex items-center gap-2 mb-6 text-gray-400 text-sm">
-                                <BsClock />
-                                <span>{new Date(selectedNotification.date).toLocaleString()}</span>
-                                <span className="mx-2">|</span>
-                                <span className={`uppercase font-bold tracking-wider text-xs px-2 py-1 rounded ${selectedNotification.type === 'alert' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-400'}`}>
-                                    {selectedNotification.type || 'Info'}
-                                </span>
-                            </div>
-
-                            <div className="bg-gray-900/50 p-6 rounded-2xl border border-gray-700/50">
-                                <p className="text-lg text-gray-200 leading-relaxed whitespace-pre-wrap">
-                                    {selectedNotification.message}
-                                </p>
-                            </div>
-
-                            {selectedNotification.type === 'exam' && (
-                                <div className="mt-6 flex justify-center">
-                                    <button
-                                        onClick={() => navigate(`/${role}/exams`)}
-                                        className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-3 px-8 rounded-xl shadow-lg transform hover:scale-105 transition-all"
-                                    >
-                                        <BsCheckCircleFill /> View Complete Schedule
-                                    </button>
-                                </div>
-                            )}
-
-                            {selectedNotification.attachmentUrl && (
-                                <div className="mt-8">
-                                    <h4 className="text-sm font-bold text-gray-500 uppercase tracking-widest mb-4">Attachment</h4>
-                                    {selectedNotification.attachmentType === 'image' ? (
-                                        <img src={selectedNotification.attachmentUrl} alt="Attachment" className="rounded-xl border border-gray-700 shadow-lg max-w-full" />
-                                    ) : (
-                                        <a
-                                            href={selectedNotification.attachmentUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="flex items-center gap-3 bg-gray-700 hover:bg-gray-600 p-4 rounded-xl border border-gray-600 transition group"
-                                        >
-                                            <div className="p-3 bg-gray-800 rounded-lg text-blue-400 group-hover:text-white transition">
-                                                <BsFileEarmarkText size={24} />
-                                            </div>
-                                            <div>
-                                                <p className="font-bold text-white">View Attached Document</p>
-                                                <p className="text-xs text-gray-400">Click to open</p>
-                                            </div>
-                                        </a>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="bg-gray-900 p-4 border-t border-gray-700 flex justify-end">
-                            <button
-                                onClick={closePopup}
-                                className="bg-gray-700 hover:bg-gray-600 text-white px-6 py-2 rounded-xl font-bold transition"
-                            >
-                                Close
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            <div className="max-w-5xl mx-auto">
-                <button
-                    onClick={() => navigate(-1)}
-                    className="flex items-center gap-2 text-gray-400 hover:text-white mb-8 transition"
-                >
-                    <BsArrowLeft /> Back to Dashboard
-                </button>
-
-                <div className="flex items-center gap-4 mb-10">
-                    <div className="p-4 bg-purple-600/20 rounded-2xl text-purple-500 shadow-lg shadow-purple-500/20">
-                        <BsBellFill size={32} />
-                    </div>
-                    <div>
-                        <h2 className="text-4xl font-black text-white tracking-tight">Notifications</h2>
-                        <p className="text-gray-400 mt-1">Updates, alerts, and announcements.</p>
-                    </div>
-                </div>
-
-                <div className="space-y-4">
-                    {notifications.length > 0 ? (
-                        notifications.map(n => (
-                            <div
-                                key={n._id}
-                                onClick={() => handleNotificationClick(n)}
-                                className={`group p-6 rounded-2xl border transition-all duration-300 cursor-pointer flex items-start gap-5 ${!n.isRead
-                                    ? 'bg-gray-800/80 border-blue-500/50 shadow-lg shadow-blue-500/10 hover:border-blue-400'
-                                    : 'bg-gray-800/40 border-gray-700 hover:bg-gray-800 hover:border-gray-600'
-                                    }`}
-                            >
-                                <div className={`flex-shrink-0 mt-1 w-3 h-3 rounded-full ${!n.isRead ? 'bg-blue-500 ring-4 ring-blue-500/20' : 'bg-gray-600'}`}></div>
-
-                                <div className="flex-1">
-                                    <div className="flex justify-between items-start mb-2">
-                                        <p className={`text-lg transition-colors whitespace-pre-wrap ${!n.isRead ? 'font-bold text-white' : 'font-medium text-gray-200 group-hover:text-white'}`}>
-                                            {n.message}
-                                        </p>
-                                        <span className="text-xs font-mono text-gray-500 whitespace-nowrap ml-4">{new Date(n.date).toLocaleDateString()}</span>
-                                    </div>
-                                    <div className="flex items-center gap-3">
-                                        <span className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded ${n.type === 'alert' ? 'bg-red-900/30 text-red-400' :
-                                            n.type === 'result' ? 'bg-green-900/30 text-green-400' :
-                                                n.type === 'exam' ? 'bg-orange-900/30 text-orange-400' :
-                                                    'bg-gray-700 text-gray-400'
-                                            }`}>
-                                            {n.type || 'General'}
-                                        </span>
-                                        {n.attachmentUrl && (
-                                            <span className="flex items-center gap-1 text-xs text-blue-400 font-medium">
-                                                <BsFileEarmarkText /> Attachment
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="text-center py-20 bg-gray-800/30 rounded-3xl border border-gray-700/50">
-                            <BsBellFill size={48} className="mx-auto text-gray-600 mb-4 opacity-50" />
-                            <h3 className="text-xl font-bold text-gray-400">No notifications</h3>
-                            <p className="text-gray-500 mt-2">You're all caught up!</p>
-                        </div>
-                    )}
-                </div>
+  return (
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] px-4 py-6 md:p-10 relative">
+      {/* Detail Modal */}
+      {selectedNotification && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] shadow-lg max-w-2xl w-full overflow-hidden flex flex-col">
+            <div className="bg-[#1E3A5F] text-white px-5 py-4 flex justify-between items-center">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <BsBell aria-hidden="true" /> Notification Details
+              </h2>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setSelectedNotification(null)}
+                className="text-white/80 hover:text-white text-2xl leading-none w-9 h-9"
+              >
+                &times;
+              </button>
             </div>
+
+            <div className="p-6 overflow-y-auto max-h-[70vh] space-y-5">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--color-muted)]">
+                <BsClock aria-hidden="true" />
+                <span className="tabular-nums">{new Date(selectedNotification.date).toLocaleString()}</span>
+                <span className="uppercase font-semibold px-2 py-0.5 rounded-[4px] bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)]">
+                  {selectedNotification.type || 'Info'}
+                </span>
+              </div>
+
+              <div className="bg-[var(--color-paper)] p-5 rounded-[6px] border border-[var(--color-border)]">
+                <p className="text-base text-[var(--color-text)] leading-relaxed whitespace-pre-wrap">
+                  {selectedNotification.message}
+                </p>
+              </div>
+
+              {selectedNotification.type === 'exam' && (
+                <button
+                  type="button"
+                  onClick={() => navigate(`/${role}/exams`)}
+                  className="inline-flex items-center gap-2 min-h-[44px] bg-[#1E3A5F] hover:bg-[#162C49] text-white font-semibold px-5 rounded-[6px] text-sm"
+                >
+                  <BsCheckCircleFill aria-hidden="true" /> View Exam Schedule
+                </button>
+              )}
+
+              {selectedNotification.attachmentUrl && (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">Attachment</p>
+                  {selectedNotification.attachmentType === 'image' ? (
+                    <img
+                      src={selectedNotification.attachmentUrl}
+                      alt="Attachment"
+                      className="rounded-[6px] border border-[var(--color-border)] max-w-full"
+                    />
+                  ) : (
+                    <a
+                      href={selectedNotification.attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 bg-[var(--color-paper)] hover:border-[#1E3A5F] p-4 rounded-[6px] border border-[var(--color-border)] transition-colors"
+                    >
+                      <BsFileEarmarkText size={22} className="text-[#1E3A5F] dark:text-[#93C5FD]" aria-hidden="true" />
+                      <div>
+                        <p className="font-semibold text-sm text-[var(--color-text)]">View Attached Document</p>
+                        <p className="text-xs text-[var(--color-muted)]">Opens in a new tab</p>
+                      </div>
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3 border-t border-[var(--color-border)] bg-[var(--color-paper)] flex justify-end">
+              <button
+                type="button"
+                onClick={() => setSelectedNotification(null)}
+                className="min-h-[40px] bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text)] px-5 rounded-[6px] font-medium text-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
         </div>
-    );
+      )}
+
+      <div className="max-w-4xl mx-auto space-y-6">
+        <div className="flex items-center gap-3 pb-4 border-b border-[var(--color-border)]">
+          <BackButton label="Back" />
+          <div>
+            <h1 className="text-2xl md:text-3xl font-bold tracking-tight">Notifications</h1>
+            <p className="text-xs text-[var(--color-muted)]">School notices, updates, and announcements.</p>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          {notifications.length > 0 ? (
+            notifications.map((n) => (
+              <button
+                type="button"
+                key={n._id}
+                onClick={() => handleNotificationClick(n)}
+                className={`w-full text-left p-4 sm:p-5 rounded-[8px] border transition-colors flex items-start gap-3.5 ${
+                  !n.isRead
+                    ? 'bg-[var(--color-surface)] border-[#1E3A5F]'
+                    : 'bg-[var(--color-surface)] border-[var(--color-border)] hover:border-[#1E3A5F]/50'
+                }`}
+              >
+                <span
+                  className={`mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 ${
+                    !n.isRead ? 'bg-[#1E3A5F]' : 'bg-[var(--color-border)]'
+                  }`}
+                  aria-hidden="true"
+                />
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap justify-between items-start gap-2">
+                    <p className={`text-sm sm:text-base whitespace-pre-wrap ${!n.isRead ? 'font-semibold text-[var(--color-text)]' : 'text-[var(--color-text)]'}`}>
+                      {n.message}
+                    </p>
+                    <span className="text-xs text-[var(--color-muted)] tabular-nums whitespace-nowrap">
+                      {new Date(n.date).toLocaleDateString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 mt-2">
+                    <span className={`text-[10px] uppercase font-semibold tracking-wider px-2 py-0.5 rounded-[4px] ${
+                      n.type === 'alert'
+                        ? 'bg-[#FEF2F2] dark:bg-[#3A1E1E] text-[#A4432F] dark:text-[#FCA5A5]'
+                        : n.type === 'result'
+                          ? 'bg-[#ECFDF5] dark:bg-[#132E24] text-[#15803D] dark:text-[#6EE7B7]'
+                          : n.type === 'exam'
+                            ? 'bg-[#FFFBEB] dark:bg-[#3A2E14] text-[#92400E] dark:text-[#FCD34D]'
+                            : 'bg-[var(--color-paper)] text-[var(--color-muted)]'
+                    }`}>
+                      {n.type || 'General'}
+                    </span>
+                    {n.attachmentUrl && (
+                      <span className="inline-flex items-center gap-1 text-xs text-[#1E3A5F] dark:text-[#93C5FD] font-medium">
+                        <BsFileEarmarkText aria-hidden="true" /> Attachment
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </button>
+            ))
+          ) : (
+            <div className="text-center py-16 bg-[var(--color-surface)] rounded-[8px] border border-[var(--color-border)]">
+              <BsBell size={36} className="mx-auto text-[var(--color-muted)] mb-3" aria-hidden="true" />
+              <p className="text-base font-semibold text-[var(--color-text)]">No notifications</p>
+              <p className="text-sm text-[var(--color-muted)] mt-1">You are all caught up.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default ViewNotifications;
-// HIII//
