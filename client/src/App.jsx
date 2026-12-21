@@ -42,7 +42,14 @@ const ViewNotifications = lazy(() => import('./components/ViewNotifications'));
 
 const FloatingThemeToggle = () => {
   const { pathname } = useLocation();
-  if (pathname === '/') return null;
+  const hasOwnToggle =
+    pathname === '/' ||
+    pathname === '/portal' ||
+    pathname.startsWith('/login') ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password' ||
+    pathname === '/change-password';
+  if (hasOwnToggle) return null;
   return <ThemeToggle />;
 };
 

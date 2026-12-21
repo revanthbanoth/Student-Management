@@ -1,127 +1,240 @@
 import React, { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import {
+  BsEye, BsEyeSlash, BsArrowLeft, BsMortarboard,
+  BsPersonWorkspace, BsShield, BsExclamationCircle
+} from 'react-icons/bs';
 import { useAuth } from '../context/AuthContext';
+import AuthLayout from './editorial/AuthLayout';
+import campusImg from '../assets/school/campus.jpg';
+import libraryImg from '../assets/school/library.jpg';
+import eventsImg from '../assets/school/events.jpg';
+
+const ROLE_META = {
+  student: {
+    label: 'Student',
+    heading: 'Student Sign In',
+    subtitle: 'View your timetable, attendance, homework, exam results, and fee dues.',
+    identifierLabel: 'Roll Number or Username',
+    identifierPlaceholder: 'Enter your roll number or username',
+    photo: libraryImg,
+    photoAlt: 'Sunlit school library and reading room',
+    caption: 'Check today’s timetable, attendance summary, homework, and term results in one place.',
+    Icon: BsMortarboard
+  },
+  teacher: {
+    label: 'Teacher',
+    heading: 'Teacher Sign In',
+    subtitle: 'Take daily attendance, enter marks, post homework, and send class notices.',
+    identifierLabel: 'Username',
+    identifierPlaceholder: 'Enter your teacher username',
+    photo: campusImg,
+    photoAlt: 'School campus courtyard and main building',
+    caption: 'Manage your assigned classes, daily attendance, marks entry, and parent notices.',
+    Icon: BsPersonWorkspace
+  },
+  admin: {
+    label: 'Admin',
+    heading: 'Admin Sign In',
+    subtitle: 'Manage students, teachers, classes, exams, fees, and school settings.',
+    identifierLabel: 'Username',
+    identifierPlaceholder: 'Enter your admin username',
+    photo: eventsImg,
+    photoAlt: 'School auditorium and courtyard stage',
+    caption: 'Oversee admissions, academic records, timetables, examinations, and office settings.',
+    Icon: BsShield
+  }
+};
+
+const ROLE_KEYS = ['student', 'teacher', 'admin'];
 
 const Login = () => {
-    const { role } = useParams();
-    const navigate = useNavigate();
-    const { login } = useAuth();
-    const [username, setUsername] = useState('');
-    const [password, setPassword] = useState('');
-    const [error, setError] = useState('');
+  const { role = 'student' } = useParams();
+  const activeRole = ROLE_META[role] ? role : 'student';
+  const meta = ROLE_META[activeRole];
+  const navigate = useNavigate();
+  const { login } = useAuth();
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setError('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-        try {
-            const user = await login(username, password, role);
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
 
-            if (user?.role === 'admin') {
-                navigate('/dashboard');
-            } else if (user?.role === 'student') {
-                navigate('/student/dashboard');
-            } else if (user?.role === 'teacher') {
-                navigate('/teacher/dashboard');
-            } else {
-                setError("Login failed. Please check your credentials.");
-            }
-        } catch (err) {
-            console.error(err);
-            setError(err.response?.data?.message || 'Login failed. Server error?');
-        }
-    };
+    try {
+      const user = await login(username.trim(), password, activeRole);
 
-    const getRoleColor = () => {
-        switch (role) {
-            case 'admin': return 'from-gray-800 to-gray-900';
-            case 'teacher': return 'from-green-700 to-green-900';
-            case 'student': return 'from-blue-700 to-blue-900';
-            default: return 'from-blue-900 to-indigo-900';
-        }
-    };
+      if (user?.role === 'admin') {
+        navigate('/dashboard');
+      } else if (user?.role === 'student') {
+        navigate('/student/dashboard');
+      } else if (user?.role === 'teacher') {
+        navigate('/teacher/dashboard');
+      } else {
+        setError('Sign in failed. Please check your credentials and try again.');
+      }
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.message || 'Unable to sign in. Please check your details and try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-900">
-            <div className="flex w-full max-w-4xl shadow-2xl rounded-2xl overflow-hidden bg-gray-800 border border-gray-700">
+  return (
+    <AuthLayout
+      photo={meta.photo}
+      photoAlt={meta.photoAlt}
+      photoCaption={meta.caption}
+      backTo="/"
+      backLabel="Back to home"
+    >
+      {/* Role tabs */}
+      <div
+        className="grid grid-cols-3 gap-1.5 p-1 mb-7 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)]"
+        role="tablist"
+        aria-label="Choose account type"
+      >
+        {ROLE_KEYS.map((key) => {
+          const item = ROLE_META[key];
+          const isActive = key === activeRole;
+          const Icon = item.Icon;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => {
+                setError('');
+                navigate(`/login/${key}`, { replace: true });
+              }}
+              className={`min-h-[44px] px-2 rounded-[5px] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                isActive
+                  ? 'bg-[#1E3A5F] text-white'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
+              }`}
+            >
+              <Icon aria-hidden="true" className="hidden sm:inline shrink-0" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-                {/* Visual Side */}
-                <div className={`hidden md:flex flex-col justify-center items-center w-1/2 bg-gradient-to-br ${getRoleColor()} p-10 text-white`}>
-                    <h2 className="text-4xl font-extrabold mb-4 text-center drop-shadow-lg">Welcome Back!</h2>
-                    <p className="text-lg text-center opacity-90 drop-shadow-md">
-                        {role === 'admin' && "Manage the entire institution efficiently."}
-                        {role === 'teacher' && "Empower students and track their progress."}
-                        {role === 'student' && "Access your records and stay updated."}
-                    </p>
-                    {/* Decorative Circle or Icon could go here */}
-                    <div className="mt-8 bg-white bg-opacity-20 rounded-full h-32 w-32 flex items-center justify-center animate-pulse backdrop-blur-sm">
-                        {/* Emojis based on role */}
-                        <span className="text-6xl drop-shadow-xl">
-                            {role === 'admin' && '🛡️'}
-                            {role === 'teacher' && '👩‍🏫'}
-                            {role === 'student' && '🧑‍🎓'}
-                        </span>
-                    </div>
-                </div>
+      {/* Heading */}
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-text)]">
+          {meta.heading}
+        </h1>
+        <p className="mt-1.5 text-sm text-[var(--color-muted)] leading-relaxed">
+          {meta.subtitle}
+        </p>
+      </div>
 
-                {/* Form Side */}
-                <div className="w-full md:w-1/2 p-8 md:p-12 flex flex-col justify-center">
-                    <h2 className="text-3xl font-bold mb-6 text-white capitalize center md:text-left">
-                        {role} Login
-                    </h2>
+      {/* Form */}
+      <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 p-3.5 rounded-[6px] bg-[#FEF2F2] dark:bg-[#3A1E1E] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] text-sm"
+          >
+            <BsExclamationCircle className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
 
-                    <form className="space-y-6" onSubmit={handleSubmit}>
-                        {error && (
-                            <div className="bg-red-900/50 border-l-4 border-red-500 text-red-200 p-3 rounded" role="alert">
-                                <p className="font-bold">Error</p>
-                                <p>{error}</p>
-                            </div>
-                        )}
-                        <div>
-                            <label className="block text-gray-300 text-sm font-bold mb-2">
-                                {role === 'student' ? 'Roll Number / Username' : 'Username'}
-                            </label>
-                            <input
-                                type="text"
-                                className="w-full px-4 py-3 bg-gray-700 border border-gray-600 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-400 transition duration-200"
-                                placeholder="Enter your username"
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value)}
-                                required
-                            />
-                        </div>
-                        <div>
-                            <label className="block text-gray-300 text-sm font-bold mb-2">Password</label>
-                            <input
-                                type="password"
-                                className="w-full px-4 py-3 bg-gray-700 border border-gray-600 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-400 transition duration-200"
-                                placeholder="Enter your password"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                required
-                            />
-                        </div>
-
-                        <button
-                            type="submit"
-                            className={`w-full py-3 rounded-lg text-white font-bold text-lg shadow-lg transform transition hover:scale-105 bg-gradient-to-r ${getRoleColor()} hover:opacity-90`}
-                        >
-                            Login
-                        </button>
-                    </form>
-
-                    <div className="mt-6 flex items-center justify-between text-sm">
-                        <button onClick={() => navigate('/')} className="text-gray-400 hover:text-blue-400 hover:underline transition">
-                            &larr; Back to Role Selection
-                        </button>
-                        <button onClick={() => navigate('/forgot-password')} className="text-blue-400 hover:text-blue-300 hover:underline transition">
-                            Forgot password?
-                        </button>
-                    </div>
-                </div>
-            </div>
+        <div>
+          <label
+            htmlFor="login-username"
+            className="block text-sm font-medium text-[var(--color-text)] mb-1.5"
+          >
+            {meta.identifierLabel}
+          </label>
+          <input
+            id="login-username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck="false"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder={meta.identifierPlaceholder}
+            required
+            className="w-full min-h-[48px] px-3.5 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-base placeholder:text-[var(--color-muted)]/70 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-[#1E3A5F] transition-colors"
+          />
         </div>
-    );
+
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label
+              htmlFor="login-password"
+              className="block text-sm font-medium text-[var(--color-text)]"
+            >
+              Password
+            </label>
+            <Link
+              to="/forgot-password"
+              className="text-xs font-medium text-[#1E3A5F] dark:text-[#93C5FD] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <input
+              id="login-password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              required
+              className="w-full min-h-[48px] pl-3.5 pr-12 rounded-[6px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] text-base placeholder:text-[var(--color-muted)]/70 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-[#1E3A5F] transition-colors"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-0 top-0 h-[48px] w-12 flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E3A5F] rounded-r-[6px]"
+            >
+              {showPassword ? <BsEyeSlash size={18} aria-hidden="true" /> : <BsEye size={18} aria-hidden="true" />}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting || !username.trim() || !password}
+          className="w-full min-h-[48px] px-4 rounded-[6px] bg-[#1E3A5F] hover:bg-[#162C49] disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-base transition-colors active:scale-[0.99]"
+        >
+          {submitting ? 'Signing in...' : `Sign in as ${meta.label}`}
+        </button>
+      </form>
+
+      {/* Mobile back link */}
+      <div className="mt-6 pt-5 border-t border-[var(--color-border)] flex flex-wrap items-center justify-between gap-3 text-sm">
+        <Link
+          to="/"
+          className="inline-flex items-center gap-1.5 text-[var(--color-muted)] hover:text-[var(--color-text)]"
+        >
+          <BsArrowLeft aria-hidden="true" /> Back to school home
+        </Link>
+        <Link
+          to="/portal"
+          className="text-[var(--color-muted)] hover:text-[var(--color-text)] hover:underline"
+        >
+          All portal options
+        </Link>
+      </div>
+    </AuthLayout>
+  );
 };
 
 export default Login;
