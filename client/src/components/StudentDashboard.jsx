@@ -9,6 +9,7 @@ import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { schoolContent } from '../content/schoolContent';
+import { formatINR, formatCurrencyInText } from '../utils/formatCurrency';
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
@@ -279,7 +280,7 @@ const StudentDashboard = () => {
               <h2 className="text-sm font-bold text-[var(--color-text)]">Latest Notices</h2>
               {notifications.slice(0, 4).map((n) => (
                 <div key={n._id} className="text-xs border-b border-[var(--color-border)] pb-2">
-                  <p className={n.isRead ? 'text-[var(--color-muted)]' : 'font-semibold text-[var(--color-text)]'}>{n.message}</p>
+                  <p className={n.isRead ? 'text-[var(--color-muted)]' : 'font-semibold text-[var(--color-text)]'}>{formatCurrencyInText(n.message)}</p>
                   <span className="text-[var(--color-muted)] tabular-nums">{new Date(n.date).toLocaleDateString()}</span>
                 </div>
               ))}
@@ -386,15 +387,15 @@ const StudentDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-[var(--color-surface)] p-4 rounded-[8px] border border-[var(--color-border)]">
                 <p className="text-xs font-medium text-[var(--color-muted)]">Total Due</p>
-                <p className="text-2xl font-bold tabular-nums text-[var(--color-text)] mt-1">₹{fees?.summary?.totalDue || 0}</p>
+                <p className="text-2xl font-bold tabular-nums text-[var(--color-text)] mt-1">{formatINR(fees?.summary?.totalDue)}</p>
               </div>
-              <div className="bg-[#ECFDF5] dark:bg-[#132E24] p-4 rounded-[8px] border border-[#A7F3D0] dark:border-[#065F46]">
+              <div className="bg-[#ECFDF5] dark:bg-[#132E24] p-4 rounded-[6px] border border-[#A7F3D0] dark:border-[#065F46]">
                 <p className="text-xs font-medium text-[#15803D] dark:text-[#6EE7B7]">Total Paid</p>
-                <p className="text-2xl font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7] mt-1">₹{fees?.summary?.totalPaid || 0}</p>
+                <p className="text-2xl font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7] mt-1">{formatINR(fees?.summary?.totalPaid)}</p>
               </div>
-              <div className="bg-[#FFFBEB] dark:bg-[#3A2E14] p-4 rounded-[8px] border border-[#FCD34D] dark:border-[#92400E]">
+              <div className="bg-[#FFFBEB] dark:bg-[#3A2E14] p-4 rounded-[6px] border border-[#FCD34D] dark:border-[#92400E]">
                 <p className="text-xs font-medium text-[#92400E] dark:text-[#FCD34D]">Balance</p>
-                <p className="text-2xl font-bold tabular-nums text-[#92400E] dark:text-[#FCD34D] mt-1">₹{fees?.summary?.balance || 0}</p>
+                <p className="text-2xl font-bold tabular-nums text-[#92400E] dark:text-[#FCD34D] mt-1">{formatINR(fees?.summary?.balance)}</p>
               </div>
             </div>
 
@@ -415,7 +416,7 @@ const StudentDashboard = () => {
                     <tr key={p._id}>
                       <td className="p-4 font-mono text-[#1E3A5F] dark:text-[#93C5FD]">{p.receiptNumber}</td>
                       <td className="p-4 text-[var(--color-text)]">{p.feeStructure_id?.name || '-'}</td>
-                      <td className="p-4 font-semibold tabular-nums text-[var(--color-text)]">₹{p.amountPaid}</td>
+                      <td className="p-4 font-semibold tabular-nums text-[var(--color-text)]">{formatINR(p.amountPaid)}</td>
                       <td className="p-4 text-[var(--color-muted)]">{p.method}</td>
                       <td className="p-4 text-[var(--color-muted)] tabular-nums">{new Date(p.paymentDate).toLocaleDateString()}</td>
                       <td className="p-4">

@@ -4,6 +4,7 @@ import { BsBell, BsCheckCircleFill, BsClock, BsFileEarmarkText } from 'react-ico
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import BackButton from './BackButton';
+import { formatCurrencyInText } from '../utils/formatCurrency';
 
 const ViewNotifications = () => {
   const [notifications, setNotifications] = useState([]);
@@ -70,7 +71,7 @@ const ViewNotifications = () => {
 
               <div className="bg-[var(--color-paper)] p-5 rounded-[6px] border border-[var(--color-border)]">
                 <p className="text-base text-[var(--color-text)] leading-relaxed whitespace-pre-wrap">
-                  {selectedNotification.message}
+                  {formatCurrencyInText(selectedNotification.message)}
                 </p>
               </div>
 
@@ -155,7 +156,7 @@ const ViewNotifications = () => {
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap justify-between items-start gap-2">
                     <p className={`text-sm sm:text-base whitespace-pre-wrap ${!n.isRead ? 'font-semibold text-[var(--color-text)]' : 'text-[var(--color-text)]'}`}>
-                      {n.message}
+                      {formatCurrencyInText(n.message)}
                     </p>
                     <span className="text-xs text-[var(--color-muted)] tabular-nums whitespace-nowrap">
                       {new Date(n.date).toLocaleDateString()}

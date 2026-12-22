@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import api from '../../api';
 import BackButton from '../BackButton';
+import { formatINR } from '../../utils/formatCurrency';
 
 const DEFAULT_GRADES = [
   'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5',
@@ -123,22 +124,22 @@ const Fees = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-[var(--color-paper)] p-4 rounded-[6px] border border-[var(--color-border)]">
                 <p className="text-xs font-medium text-[var(--color-muted)]">Total Due</p>
-                <p className="text-2xl font-bold tabular-nums text-[var(--color-text)] mt-1">₹{studentFees.summary.totalDue}</p>
+                <p className="text-2xl font-bold tabular-nums text-[var(--color-text)] mt-1">{formatINR(studentFees.summary.totalDue)}</p>
               </div>
               <div className="bg-[#ECFDF5] dark:bg-[#132E24] p-4 rounded-[6px] border border-[#A7F3D0] dark:border-[#065F46]">
                 <p className="text-xs font-medium text-[#15803D] dark:text-[#6EE7B7]">Total Paid</p>
-                <p className="text-2xl font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7] mt-1">₹{studentFees.summary.totalPaid}</p>
+                <p className="text-2xl font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7] mt-1">{formatINR(studentFees.summary.totalPaid)}</p>
               </div>
               <div className="bg-[#FFFBEB] dark:bg-[#3A2E14] p-4 rounded-[6px] border border-[#FCD34D] dark:border-[#92400E]">
                 <p className="text-xs font-medium text-[#92400E] dark:text-[#FCD34D]">Balance</p>
-                <p className="text-2xl font-bold tabular-nums text-[#92400E] dark:text-[#FCD34D] mt-1">₹{studentFees.summary.balance}</p>
+                <p className="text-2xl font-bold tabular-nums text-[#92400E] dark:text-[#FCD34D] mt-1">{formatINR(studentFees.summary.balance)}</p>
               </div>
             </div>
 
             <form onSubmit={handleRecordPayment} className="grid grid-cols-1 md:grid-cols-5 gap-3 bg-[var(--color-paper)] p-4 rounded-[6px] border border-[var(--color-border)]">
               <select aria-label="Select Fee" className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" value={payForm.feeStructure_id} onChange={(e) => setPayForm({ ...payForm, feeStructure_id: e.target.value })} required>
                 <option value="">Select Fee</option>
-                {studentFees.structures.map((st) => <option key={st._id} value={st._id}>{st.name} (₹{st.amount})</option>)}
+                {studentFees.structures.map((st) => <option key={st._id} value={st._id}>{st.name} ({formatINR(st.amount)})</option>)}
               </select>
               <input type="number" min="1" className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" placeholder="Amount Paid" value={payForm.amountPaid} onChange={(e) => setPayForm({ ...payForm, amountPaid: e.target.value })} required />
               <select aria-label="Payment Method" className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" value={payForm.method} onChange={(e) => setPayForm({ ...payForm, method: e.target.value })}>
@@ -168,7 +169,7 @@ const Fees = () => {
                     <tr key={p._id}>
                       <td className="p-3 font-mono text-[#1E3A5F] dark:text-[#93C5FD]">{p.receiptNumber}</td>
                       <td className="p-3 text-[var(--color-text)]">{p.feeStructure_id?.name || '-'}</td>
-                      <td className="p-3 font-semibold tabular-nums text-[var(--color-text)]">₹{p.amountPaid}</td>
+                      <td className="p-3 font-semibold tabular-nums text-[var(--color-text)]">{formatINR(p.amountPaid)}</td>
                       <td className="p-3 text-[var(--color-muted)]">{p.method}</td>
                       <td className="p-3 text-[var(--color-muted)] tabular-nums">{new Date(p.paymentDate).toLocaleDateString()}</td>
                       <td className="p-3">
@@ -191,7 +192,7 @@ const Fees = () => {
               <span className="text-[var(--color-text)]">
                 <strong>{s.name}</strong> — Grade {s.grade} <span className="text-[var(--color-muted)]">(Due: {new Date(s.dueDate).toLocaleDateString()})</span>
               </span>
-              <span className="font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7]">₹{s.amount}</span>
+              <span className="font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7]">{formatINR(s.amount)}</span>
             </div>
           ))}
         </div>
