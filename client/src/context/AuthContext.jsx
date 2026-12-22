@@ -1,16 +1,32 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api, { setCsrfToken, setAuthTokens, clearAuthTokens, getAccessToken, getRefreshToken } from '../api';
+import api, {
+    setCsrfToken,
+    setAuthTokens,
+    clearAuthTokens,
+    getAccessToken,
+    getRefreshToken,
+    getSessionUser,
+    setSessionUser
+} from '../api';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const [user, setUser] = useState(() => {
+        if (!getAccessToken() && !getRefreshToken()) return null;
+        return getSessionUser();
+    });
+    // Only block on initial check when we have tokens but no cached user summary yet
+    const [loading, setLoading] = useState(() => {
+        const hasToken = Boolean(getAccessToken() || getRefreshToken());
+        return hasToken && !getSessionUser();
+    });
 
     const checkSession = useCallback(async () => {
         // Keep sessions isolated per browser tab so Admin, Teacher & Student tabs never overwrite each other.
         if (!getAccessToken() && !getRefreshToken()) {
             setUser(null);
+            setSessionUser(null);
             setCsrfToken(null);
             setLoading(false);
             return;
@@ -18,13 +34,18 @@ export const AuthProvider = ({ children }) => {
         try {
             const res = await api.get('/auth/me');
             setUser(res.data.user);
+            setSessionUser(res.data.user);
             if (res.data.csrfToken) {
                 setCsrfToken(res.data.csrfToken);
             }
-        } catch {
-            setUser(null);
-            setCsrfToken(null);
-            clearAuthTokens();
+        } catch (err) {
+            // Only log out when auth is truly rejected (401/403), not on transient cold-start timeouts
+            const status = err?.response?.status;
+            if (status === 401 || status === 403) {
+                setUser(null);
+                setCsrfToken(null);
+                clearAuthTokens();
+            }
         } finally {
             setLoading(false);
         }
@@ -50,6 +71,7 @@ export const AuthProvider = ({ children }) => {
             mustChangePassword: Boolean(res.data.mustChangePassword)
         };
         setUser(loggedInUser);
+        setSessionUser(loggedInUser);
         return loggedInUser;
     };
 

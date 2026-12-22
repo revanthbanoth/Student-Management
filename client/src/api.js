@@ -19,9 +19,27 @@ export const setAuthTokens = ({ accessToken, refreshToken } = {}) => {
 export const getAccessToken = () => sessionStorage.getItem('accessToken');
 export const getRefreshToken = () => sessionStorage.getItem('refreshToken');
 
+export const setSessionUser = (user) => {
+    if (user) {
+        sessionStorage.setItem('sessionUser', JSON.stringify(user));
+    } else {
+        sessionStorage.removeItem('sessionUser');
+    }
+};
+
+export const getSessionUser = () => {
+    try {
+        const raw = sessionStorage.getItem('sessionUser');
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+};
+
 export const clearAuthTokens = () => {
     sessionStorage.removeItem('accessToken');
     sessionStorage.removeItem('refreshToken');
+    sessionStorage.removeItem('sessionUser');
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('role');

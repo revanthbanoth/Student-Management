@@ -10,6 +10,7 @@ import { schoolContent } from '../content/schoolContent';
 import { useTheme } from '../context/ThemeContext';
 import HandUnderline from '../components/editorial/HandUnderline';
 import CountUp from '../components/editorial/CountUp';
+import { API_URL } from '../config';
 
 const NAV_LINKS = [
   { href: '#about', label: 'About' },
@@ -59,6 +60,10 @@ const Home = () => {
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 32);
     window.addEventListener('scroll', onScroll, { passive: true });
+    // Quietly wake the free-tier backend while the visitor reads the home page
+    if (API_URL) {
+      fetch(`${API_URL}/health`, { method: 'GET', mode: 'cors' }).catch(() => {});
+    }
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
