@@ -6,13 +6,13 @@ const FeePayment = require('../models/FeePayment');
 const Student = require('../models/Student');
 const Notification = require('../models/Notification');
 const SchoolSettings = require('../models/SchoolSettings');
-const { activeFilter } = require('../services/accessService');
+const { activeFilter, gradeMatchRegex } = require('../services/accessService');
 const { logAudit } = require('../services/auditService');
 
 const listStructures = async (req, res, next) => {
     try {
         const filter = activeFilter();
-        if (req.query.grade) filter.grade = req.query.grade;
+        if (req.query.grade) filter.grade = gradeMatchRegex(req.query.grade);
         const structures = await FeeStructure.find(filter).sort({ dueDate: -1 });
         return res.json(structures);
     } catch (err) {
@@ -94,7 +94,7 @@ const getStudentFees = async (req, res, next) => {
         if (!student) return res.status(404).json({ message: 'Student not found' });
 
         const [structures, payments] = await Promise.all([
-            FeeStructure.find(activeFilter({ grade: student.grade })).sort({ dueDate: 1 }),
+            FeeStructure.find(activeFilter({ grade: gradeMatchRegex(student.grade) })).sort({ dueDate: 1 }),
             FeePayment.find({ student_id: student._id }).populate('feeStructure_id', 'name amount grade').sort({ paymentDate: -1 })
         ]);
 
