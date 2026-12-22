@@ -230,6 +230,25 @@ const TeacherDashboard = () => {
     }
   };
 
+  const handleBulkMarkPeriod = async (period, status) => {
+    if (!selectedClass || students.length === 0 || !status) return;
+    const records = students.map((s) => ({ student_id: s._id, period, status }));
+    try {
+      await api.post('/academic/attendance/bulk', {
+        class_id: selectedClass._id,
+        date: attendanceDate,
+        records
+      });
+      setFeedback({
+        type: 'success',
+        text: `Marked all ${status.toLowerCase()} for Period ${period}.`
+      });
+      loadAttendance();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to bulk mark attendance.' });
+    }
+  };
+
   const handleMarkAllPresent = async (period = null) => {
     if (!selectedClass || students.length === 0) return;
     const periods = period ? [period] : [1, 2, 3, 4, 5, 6];
@@ -584,7 +603,20 @@ const TeacherDashboard = () => {
                   </p>
                 )}
               </div>
-            ) : activeTab === 'attendance' ? (
+            ) : activeTab === 'attendance' ? (() => {
+              let presentCount = 0;
+              let absentCount = 0;
+              let unmarkedCount = 0;
+              students.forEach((s) => {
+                [1, 2, 3, 4, 5, 6].forEach((p) => {
+                  const v = attendanceStatus[`${s._id}-${p}`];
+                  if (v === 'Present') presentCount++;
+                  else if (v === 'Absent') absentCount++;
+                  else unmarkedCount++;
+                });
+              });
+
+              return (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="sr-only" htmlFor="att-date">Attendance date</label>
@@ -605,56 +637,98 @@ const TeacherDashboard = () => {
                   </button>
                 </div>
 
-                <div className="overflow-x-auto rounded-[6px] border border-[var(--color-border)]">
-                  <table className="w-full text-left text-sm">
-                    <thead className="bg-[var(--color-paper)] text-[var(--color-muted)] text-xs uppercase border-b border-[var(--color-border)]">
+                {/* Live attendance summary count */}
+                <div
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm font-medium bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] px-3.5 py-2 tabular-nums"
+                  aria-live="polite"
+                >
+                  <span className="inline-flex items-center gap-1.5 text-[#15803D] dark:text-[#6EE7B7]">
+                    <span className="w-2 h-2 rounded-full bg-[#15803D]" aria-hidden="true" />
+                    Present <strong>{presentCount}</strong>
+                  </span>
+                  <span className="text-[var(--color-border)]" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-[#A4432F] dark:text-[#FCA5A5]">
+                    <span className="w-2 h-2 rounded-full bg-[#A4432F]" aria-hidden="true" />
+                    Absent <strong>{absentCount}</strong>
+                  </span>
+                  <span className="text-[var(--color-border)]" aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1.5 text-[var(--color-muted)]">
+                    <span className="w-2 h-2 rounded-full bg-[var(--color-muted)]/60" aria-hidden="true" />
+                    Unmarked <strong>{unmarkedCount}</strong>
+                  </span>
+                </div>
+
+                {/* Desktop & Tablet compact table with sticky header and sticky Student Name column */}
+                <div className="hidden md:block overflow-auto max-h-[520px] rounded-[6px] border border-[var(--color-border)]">
+                  <table className="w-full text-left text-sm border-separate border-spacing-0">
+                    <thead className="sticky top-0 z-20 bg-[var(--color-paper)] text-[var(--color-muted)] text-xs uppercase">
                       <tr>
-                        <th className="p-3 font-semibold">Roll</th>
-                        <th className="p-3 font-semibold">Student</th>
+                        <th className="sticky left-0 z-30 bg-[var(--color-paper)] border-b border-r border-[var(--color-border)] px-3 py-2.5 font-semibold whitespace-nowrap">
+                          Roll
+                        </th>
+                        <th className="sticky left-[64px] z-30 bg-[var(--color-paper)] border-b border-r border-[var(--color-border)] px-3 py-2.5 font-semibold whitespace-nowrap min-w-[140px]">
+                          Student
+                        </th>
                         {[1, 2, 3, 4, 5, 6].map((p) => (
-                          <th key={p} className="p-2 text-center font-semibold">
-                            <div>P{p}</div>
-                            <button
-                              type="button"
-                              onClick={() => handleMarkAllPresent(p)}
-                              className="text-[10px] text-[#15803D] dark:text-[#6EE7B7] hover:underline font-medium"
+                          <th key={p} className="border-b border-[var(--color-border)] px-2 py-2 text-center font-semibold min-w-[92px]">
+                            <div className="mb-1">P{p}</div>
+                            <select
+                              aria-label={`Mark all for period ${p}`}
+                              value=""
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                if (val) handleBulkMarkPeriod(p, val);
+                              }}
+                              className="text-[11px] font-medium normal-case rounded-[4px] border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] px-1.5 py-0.5 focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]"
                             >
-                              All P
-                            </button>
+                              <option value="">Mark all…</option>
+                              <option value="Present">Present</option>
+                              <option value="Absent">Absent</option>
+                            </select>
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[var(--color-border)]">
+                    <tbody className="bg-[var(--color-surface)]">
                       {students.map((student) => (
-                        <tr key={student._id}>
-                          <td className="p-3 font-mono text-[var(--color-muted)] tabular-nums">{student.roll}</td>
-                          <td className="p-3 font-semibold text-[var(--color-text)] whitespace-nowrap">{student.username}</td>
+                        <tr key={student._id} className="hover:bg-[var(--color-paper)]/50">
+                          <td className="sticky left-0 z-10 bg-[var(--color-surface)] border-b border-r border-[var(--color-border)] px-3 py-2 font-mono text-xs text-[var(--color-muted)] tabular-nums w-[64px]">
+                            {student.roll}
+                          </td>
+                          <td className="sticky left-[64px] z-10 bg-[var(--color-surface)] border-b border-r border-[var(--color-border)] px-3 py-2 font-semibold text-[var(--color-text)] whitespace-nowrap">
+                            {student.username}
+                          </td>
                           {[1, 2, 3, 4, 5, 6].map((p) => {
                             const val = attendanceStatus[`${student._id}-${p}`];
                             return (
-                              <td key={p} className="p-1.5 text-center">
-                                <div className="flex flex-col items-center gap-1">
+                              <td key={p} className="border-b border-[var(--color-border)] px-2 py-1.5 text-center">
+                                <div
+                                  className="inline-flex rounded-[5px] border border-[var(--color-border)] overflow-hidden bg-[var(--color-paper)]"
+                                  role="group"
+                                  aria-label={`${student.username} period ${p}`}
+                                >
                                   <button
                                     type="button"
+                                    aria-pressed={val === 'Present'}
                                     aria-label={`${student.username} period ${p} present`}
                                     onClick={() => handleAttendanceChange(student._id, p, 'Present')}
-                                    className={`w-9 h-9 rounded-[6px] border text-xs font-bold transition-colors ${
+                                    className={`w-8 h-7 text-[11px] font-bold transition-colors ${
                                       val === 'Present'
-                                        ? 'bg-[#15803D] border-[#15803D] text-white'
-                                        : 'border-[var(--color-border)] text-[var(--color-muted)] hover:border-[#15803D]'
+                                        ? 'bg-[#15803D] text-white'
+                                        : 'text-[var(--color-muted)] hover:bg-[#ECFDF5] hover:text-[#15803D]'
                                     }`}
                                   >
                                     P
                                   </button>
                                   <button
                                     type="button"
+                                    aria-pressed={val === 'Absent'}
                                     aria-label={`${student.username} period ${p} absent`}
                                     onClick={() => handleAttendanceChange(student._id, p, 'Absent')}
-                                    className={`w-9 h-9 rounded-[6px] border text-xs font-bold transition-colors ${
+                                    className={`w-8 h-7 text-[11px] font-bold border-l border-[var(--color-border)] transition-colors ${
                                       val === 'Absent'
-                                        ? 'bg-[#A4432F] border-[#A4432F] text-white'
-                                        : 'border-[var(--color-border)] text-[var(--color-muted)] hover:border-[#A4432F]'
+                                        ? 'bg-[#A4432F] text-white'
+                                        : 'text-[var(--color-muted)] hover:bg-[#FEF2F2] hover:text-[#A4432F]'
                                     }`}
                                   >
                                     A
@@ -666,10 +740,58 @@ const TeacherDashboard = () => {
                         </tr>
                       ))}
                       {students.length === 0 && (
-                        <tr><td colSpan="8" className="p-8 text-center text-[var(--color-muted)]">No students found in this section.</td></tr>
+                        <tr>
+                          <td colSpan="8" className="p-8 text-center text-[var(--color-muted)]">
+                            No students found in this section.
+                          </td>
+                        </tr>
                       )}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Mobile cards: one student per card with 6 large (>=44px) period controls */}
+                <div className="md:hidden space-y-3">
+                  {students.map((student) => (
+                    <div
+                      key={student._id}
+                      className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[8px] p-3.5 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm text-[var(--color-text)] truncate">{student.username}</span>
+                        <span className="text-xs font-mono text-[var(--color-muted)] tabular-nums shrink-0">Roll {student.roll}</span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[1, 2, 3, 4, 5, 6].map((p) => {
+                          const val = attendanceStatus[`${student._id}-${p}`];
+                          const nextStatus = val === 'Present' ? 'Absent' : 'Present';
+                          return (
+                            <button
+                              key={p}
+                              type="button"
+                              onClick={() => handleAttendanceChange(student._id, p, nextStatus)}
+                              aria-label={`${student.username} period ${p}: ${val || 'Unmarked'}. Tap to mark ${nextStatus}.`}
+                              className={`min-h-[44px] rounded-[6px] border text-xs font-bold flex items-center justify-center gap-1 transition-colors ${
+                                val === 'Present'
+                                  ? 'bg-[#15803D] border-[#15803D] text-white'
+                                  : val === 'Absent'
+                                    ? 'bg-[#A4432F] border-[#A4432F] text-white'
+                                    : 'bg-[var(--color-surface)] border-[var(--color-border)] text-[var(--color-muted)]'
+                              }`}
+                            >
+                              <span>P{p}:</span>
+                              <span>{val === 'Present' ? 'P' : val === 'Absent' ? 'A' : '—'}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                  {students.length === 0 && (
+                    <p className="p-6 text-center text-sm text-[var(--color-muted)] bg-[var(--color-paper)] rounded-[6px] border border-[var(--color-border)]">
+                      No students found in this section.
+                    </p>
+                  )}
                 </div>
 
                 {showHistory && (
@@ -687,7 +809,8 @@ const TeacherDashboard = () => {
                   </div>
                 )}
               </div>
-            ) : activeTab === 'performance' ? (
+              );
+            })() : activeTab === 'performance' ? (
               <div className="space-y-6">
                 <div className="flex flex-wrap items-center gap-3">
                   <label htmlFor="low-att-threshold" className="text-sm font-medium text-[var(--color-text)]">
