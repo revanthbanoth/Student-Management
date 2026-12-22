@@ -5,7 +5,7 @@ import {
 } from 'react-icons/bs';
 import { Link } from 'react-router-dom';
 import {
-  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend, LabelList
 } from 'recharts';
 import api from '../../api';
 import { useTheme } from '../../context/ThemeContext';
@@ -226,11 +226,13 @@ const DashboardHome = () => {
           <h2 className="text-base font-bold text-[var(--color-text)] mb-4">Students by Grade</h2>
           {stats.studentsByGrade?.length > 0 ? (
             <ResponsiveContainer width="100%" height={260}>
-              <BarChart data={stats.studentsByGrade}>
+              <BarChart data={stats.studentsByGrade} margin={{ top: 22, right: 8, left: -12, bottom: 0 }}>
                 <XAxis dataKey="grade" stroke={axisColor} fontSize={12} />
                 <YAxis allowDecimals={false} stroke={axisColor} fontSize={12} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="count" fill="#1E3A5F" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#1E3A5F" radius={[4, 4, 0, 0]}>
+                  <LabelList dataKey="count" position="top" fill={axisColor} fontSize={12} fontWeight={600} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -242,27 +244,54 @@ const DashboardHome = () => {
 
         <section className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5">
           <h2 className="text-base font-bold text-[var(--color-text)] mb-4">Gender Distribution</h2>
-          {stats.genderBreakdown?.length > 0 ? (
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie
-                  data={stats.genderBreakdown}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  outerRadius={88}
-                  label
-                >
-                  {stats.genderBreakdown.map((_, idx) => (
-                    <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip contentStyle={tooltipStyle} />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
+          {stats.genderBreakdown?.length > 0 ? (() => {
+            const totalGender = stats.genderBreakdown.reduce((sum, item) => sum + Number(item.value || 0), 0);
+            const formatSlice = (name, value) => {
+              const pct = totalGender > 0 ? Math.round((Number(value || 0) / totalGender) * 100) : 0;
+              return `${name}: ${value} (${pct}%)`;
+            };
+            const chartData = stats.genderBreakdown.map((item) => ({
+              ...item,
+              pct: totalGender > 0 ? Math.round((Number(item.value || 0) / totalGender) * 100) : 0
+            }));
+
+            return (
+              <div className="space-y-3">
+                <ResponsiveContainer width="100%" height={240}>
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={82}
+                      label={({ pct }) => `${pct}%`}
+                      labelLine={false}
+                    >
+                      {chartData.map((_, idx) => (
+                        <Cell key={idx} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={tooltipStyle}
+                      formatter={(value, name) => {
+                        const pct = totalGender > 0 ? Math.round((Number(value || 0) / totalGender) * 100) : 0;
+                        return [`${value} (${pct}%)`, name];
+                      }}
+                    />
+                    <Legend
+                      wrapperStyle={{ fontSize: '12px' }}
+                      formatter={(value, entry) => formatSlice(value, entry?.payload?.value)}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <p className="text-xs text-[var(--color-muted)] text-center tabular-nums pt-1 border-t border-[var(--color-border)]">
+                  {chartData.map((item) => formatSlice(item.name, item.value)).join(' · ')}
+                </p>
+              </div>
+            );
+          })() : (
             <p className="text-sm text-[var(--color-muted)] text-center py-16">
               No student records yet. Add students to see this chart.
             </p>
