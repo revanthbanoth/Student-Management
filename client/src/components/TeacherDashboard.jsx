@@ -49,6 +49,16 @@ const TeacherDashboard = () => {
   const [noticeText, setNoticeText] = useState('');
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [timetable, setTimetable] = useState([]);
+  const [classTimetable, setClassTimetable] = useState([]);
+  const [subjects, setSubjects] = useState([]);
+  const [ttForm, setTtForm] = useState({
+    dayOfWeek: 'Monday',
+    period: 1,
+    subject_id: '',
+    startTime: '09:00',
+    endTime: '09:45'
+  });
+  const [publishingTt, setPublishingTt] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
@@ -57,8 +67,22 @@ const TeacherDashboard = () => {
     api.get(`/teacher/teacher/${teacherId}`).then((r) => setTeacher(r.data)).catch(() => {});
     api.get(`/class/class/teacher/${teacherId}`).then((r) => setClasses(r.data)).catch(() => {});
     api.get(`/timetable/teacher/${teacherId}`).then((r) => setTimetable(r.data)).catch(() => {});
+    api.get('/subject').then((r) => setSubjects(Array.isArray(r.data) ? r.data : [])).catch(() => {});
     api.get(`/notification/user/teacher/${teacherId}`).then((r) => setNotifications(r.data)).catch(() => {});
   }, [teacherId]);
+
+  const loadClassTimetable = useCallback(async () => {
+    if (!selectedClass) {
+      setClassTimetable([]);
+      return;
+    }
+    try {
+      const res = await api.get(`/timetable/class/${selectedClass._id}`);
+      setClassTimetable(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error(err);
+    }
+  }, [selectedClass]);
 
   const handleClassSelect = (cls) => {
     setSelectedClass(cls);
@@ -126,6 +150,59 @@ const TeacherDashboard = () => {
   useEffect(() => { if (activeTab === 'performance') loadAnalytics(); }, [activeTab, loadAnalytics]);
   useEffect(() => { if (activeTab === 'homework') loadHomework(); }, [activeTab, loadHomework]);
   useEffect(() => { if (activeTab === 'leaves') loadLeaves(); }, [activeTab, loadLeaves]);
+  useEffect(() => { if (activeTab === 'timetable') loadClassTimetable(); }, [activeTab, loadClassTimetable]);
+
+  const handleSaveTimetableEntry = async (e) => {
+    e.preventDefault();
+    if (!selectedClass) {
+      setFeedback({ type: 'error', text: 'Please select a class first.' });
+      return;
+    }
+    if (!ttForm.subject_id) {
+      setFeedback({ type: 'error', text: 'Please select a subject.' });
+      return;
+    }
+    try {
+      await api.post('/timetable', {
+        class_id: selectedClass._id,
+        teacher_id: teacherId,
+        subject_id: ttForm.subject_id,
+        dayOfWeek: ttForm.dayOfWeek,
+        period: Number(ttForm.period),
+        startTime: ttForm.startTime,
+        endTime: ttForm.endTime
+      });
+      setFeedback({ type: 'success', text: `Saved ${ttForm.dayOfWeek} Period ${ttForm.period} for ${selectedClass.name}-${selectedClass.section}.` });
+      loadClassTimetable();
+      api.get(`/timetable/teacher/${teacherId}`).then((r) => setTimetable(r.data)).catch(() => {});
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to save timetable period.' });
+    }
+  };
+
+  const handleDeleteTimetableEntry = async (entryId) => {
+    try {
+      await api.delete(`/timetable/${entryId}`);
+      setFeedback({ type: 'success', text: 'Timetable entry removed.' });
+      loadClassTimetable();
+      api.get(`/timetable/teacher/${teacherId}`).then((r) => setTimetable(r.data)).catch(() => {});
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to delete entry.' });
+    }
+  };
+
+  const handlePublishTimetable = async () => {
+    if (!selectedClass) return;
+    setPublishingTt(true);
+    try {
+      const res = await api.post(`/timetable/class/${selectedClass._id}/publish`);
+      setFeedback({ type: 'success', text: res.data?.message || 'Timetable sent to students.' });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Failed to send timetable.' });
+    } finally {
+      setPublishingTt(false);
+    }
+  };
 
   const handleReviewLeave = async (leaveId, status) => {
     try {
@@ -385,32 +462,114 @@ const TeacherDashboard = () => {
             </div>
 
             {activeTab === 'timetable' ? (
-              <div className="overflow-x-auto border border-[var(--color-border)] rounded-[6px]">
-                <table className="min-w-full text-left text-sm">
-                  <thead className="bg-[var(--color-paper)] text-[var(--color-muted)] uppercase text-xs border-b border-[var(--color-border)]">
-                    <tr>
-                      <th className="p-3 font-semibold">Day</th>
-                      <th className="p-3 font-semibold">Period</th>
-                      <th className="p-3 font-semibold">Time</th>
-                      <th className="p-3 font-semibold">Class</th>
-                      <th className="p-3 font-semibold">Subject</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--color-border)]">
-                    {timetable.map((t) => (
-                      <tr key={t._id}>
-                        <td className="p-3 font-semibold text-[var(--color-text)]">{t.dayOfWeek}</td>
-                        <td className="p-3 tabular-nums text-[var(--color-text)]">P{t.period}</td>
-                        <td className="p-3 text-[var(--color-muted)] tabular-nums whitespace-nowrap">{t.startTime} – {t.endTime}</td>
-                        <td className="p-3 text-[var(--color-text)]">{t.class_id ? `${t.class_id.name}-${t.class_id.section}` : '-'}</td>
-                        <td className="p-3 font-medium text-[#1E3A5F] dark:text-[#93C5FD]">{t.subject_id?.name || '-'}</td>
-                      </tr>
-                    ))}
-                    {timetable.length === 0 && (
-                      <tr><td colSpan="5" className="p-8 text-center text-[var(--color-muted)]">No timetable entries assigned yet.</td></tr>
+              <div className="space-y-5">
+                {selectedClass ? (
+                  <>
+                    <form onSubmit={handleSaveTimetableEntry} className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+                      <div>
+                        <label htmlFor="tt-day" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Day</label>
+                        <select id="tt-day" className={`${inputCls} w-full`} value={ttForm.dayOfWeek} onChange={(e) => setTtForm({ ...ttForm, dayOfWeek: e.target.value })}>
+                          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d) => (
+                            <option key={d} value={d}>{d}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="tt-period" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Period</label>
+                        <select id="tt-period" className={`${inputCls} w-full`} value={ttForm.period} onChange={(e) => setTtForm({ ...ttForm, period: Number(e.target.value) })}>
+                          {[1, 2, 3, 4, 5, 6].map((p) => (
+                            <option key={p} value={p}>Period {p}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="tt-subject" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Subject</label>
+                        <select id="tt-subject" className={`${inputCls} w-full`} value={ttForm.subject_id} onChange={(e) => setTtForm({ ...ttForm, subject_id: e.target.value })} required>
+                          <option value="">Select Subject</option>
+                          {subjects.map((s) => (
+                            <option key={s._id} value={s._id}>{s.name} ({s.code})</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label htmlFor="tt-start" className="block text-xs font-medium text-[var(--color-muted)] mb-1">Start</label>
+                        <input id="tt-start" type="time" className={`${inputCls} w-full`} value={ttForm.startTime} onChange={(e) => setTtForm({ ...ttForm, startTime: e.target.value })} required />
+                      </div>
+                      <div>
+                        <label htmlFor="tt-end" className="block text-xs font-medium text-[var(--color-muted)] mb-1">End</label>
+                        <input id="tt-end" type="time" className={`${inputCls} w-full`} value={ttForm.endTime} onChange={(e) => setTtForm({ ...ttForm, endTime: e.target.value })} required />
+                      </div>
+                      <button type="submit" className="min-h-[44px] bg-[#1E3A5F] hover:bg-[#162C49] text-white px-4 rounded-[6px] font-semibold text-sm">
+                        Save Period
+                      </button>
+                    </form>
+
+                    {subjects.length === 0 && (
+                      <p className="text-xs text-[#92400E] bg-[#FFFBEB] border border-[#FCD34D] rounded-[6px] p-3">
+                        No subjects found yet. Ask the school office to add subjects under Admin → Subjects.
+                      </p>
                     )}
-                  </tbody>
-                </table>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h3 className="text-sm font-bold text-[var(--color-text)]">
+                        Timetable for {selectedClass.name} – {selectedClass.section}
+                      </h3>
+                      <button
+                        type="button"
+                        disabled={publishingTt || classTimetable.length === 0}
+                        onClick={handlePublishTimetable}
+                        className="min-h-[40px] px-4 rounded-[6px] bg-[#15803D] hover:bg-[#166534] disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center gap-2"
+                      >
+                        <BsCheckCircleFill aria-hidden="true" />
+                        {publishingTt ? 'Sending...' : 'Send Timetable to Students'}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-sm text-[var(--color-muted)] bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3">
+                    Select a class on the left to create, edit, and send its timetable to students.
+                  </p>
+                )}
+
+                <div className="overflow-x-auto border border-[var(--color-border)] rounded-[6px]">
+                  <table className="min-w-full text-left text-sm">
+                    <thead className="bg-[var(--color-paper)] text-[var(--color-muted)] uppercase text-xs border-b border-[var(--color-border)]">
+                      <tr>
+                        <th className="p-3 font-semibold">Day</th>
+                        <th className="p-3 font-semibold">Period</th>
+                        <th className="p-3 font-semibold">Time</th>
+                        <th className="p-3 font-semibold">Class</th>
+                        <th className="p-3 font-semibold">Subject</th>
+                        {selectedClass && <th className="p-3 font-semibold">Action</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--color-border)]">
+                      {(selectedClass ? classTimetable : timetable).map((t) => (
+                        <tr key={t._id}>
+                          <td className="p-3 font-semibold text-[var(--color-text)]">{t.dayOfWeek}</td>
+                          <td className="p-3 tabular-nums text-[var(--color-text)]">P{t.period}</td>
+                          <td className="p-3 text-[var(--color-muted)] tabular-nums whitespace-nowrap">{t.startTime} – {t.endTime}</td>
+                          <td className="p-3 text-[var(--color-text)]">{t.class_id ? `${t.class_id.name}-${t.class_id.section}` : (selectedClass ? `${selectedClass.name}-${selectedClass.section}` : '-')}</td>
+                          <td className="p-3 font-medium text-[#1E3A5F] dark:text-[#93C5FD]">{t.subject_id?.name || '-'}</td>
+                          {selectedClass && (
+                            <td className="p-3">
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteTimetableEntry(t._id)}
+                                className="text-xs font-medium text-[#A4432F] dark:text-[#FCA5A5] hover:underline"
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                      {(selectedClass ? classTimetable : timetable).length === 0 && (
+                        <tr><td colSpan={selectedClass ? 6 : 5} className="p-8 text-center text-[var(--color-muted)]">No timetable entries yet.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             ) : !selectedClass ? (
               <div className="text-center py-14 px-4">

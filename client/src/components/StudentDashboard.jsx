@@ -76,11 +76,8 @@ const StudentDashboard = () => {
     if (!studentId) return;
     api.get(`/student/student/${studentId}`).then((r) => {
       setStudent(r.data);
-      const classId = r.data?.class_id?._id || r.data?.class_id;
-      if (classId) {
-        api.get(`/timetable/class/${classId}`).then((tr) => setTimetable(tr.data)).catch(() => {});
-      }
     }).catch(() => {});
+    api.get(`/timetable/student/${studentId}`).then((tr) => setTimetable(tr.data)).catch(() => {});
     api.get('/settings').then((r) => setSettings(r.data)).catch(() => {});
     api.get(`/academic/attendance/${studentId}`).then((r) => setAttendance(r.data)).catch(() => {});
     api.get(`/academic/attendance/${studentId}/summary`).then((r) => setSummary(r.data)).catch(() => {});
