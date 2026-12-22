@@ -2,7 +2,7 @@ const Homework = require('../models/Homework');
 const Class = require('../models/Class');
 const Student = require('../models/Student');
 const { homeworkSchema } = require('../validators/schemas');
-const { activeFilter, isTeacherAssignedToClass } = require('../services/accessService');
+const { activeFilter, isTeacherAssignedToClass, resolveClassForStudent } = require('../services/accessService');
 const { uploadBufferToCloudinary, getSignedAttachmentUrl } = require('../utils/cloudinary');
 const { logAudit } = require('../services/auditService');
 
@@ -93,7 +93,7 @@ const listStudentHomework = async (req, res, next) => {
 
         let classId = student.class_id;
         if (!classId && student.grade && student.section) {
-            const cls = await Class.findOne(activeFilter({ name: student.grade, section: student.section }));
+            const cls = await resolveClassForStudent({ grade: student.grade, section: student.section });
             classId = cls?._id;
         }
         if (!classId) return res.json([]);

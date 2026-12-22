@@ -6,7 +6,8 @@ const {
     isTeacherAssignedToStudent,
     isTeacherAssignedToClass,
     activeFilter,
-    gradeMatchRegex
+    gradeMatchRegex,
+    resolveClassForStudent
 } = require('../services/accessService');
 const { uploadBufferToCloudinary, getSignedAttachmentUrl } = require('../utils/cloudinary');
 
@@ -27,8 +28,8 @@ const canAccessNotification = async (user, notification) => {
             const student = await Student.findOne(activeFilter({ _id: user.id }));
             if (!student) return false;
             if (student.class_id && String(student.class_id) === String(notification.target_class_id)) return true;
-            const cls = await Class.findOne(activeFilter({ _id: notification.target_class_id }));
-            return Boolean(cls && cls.name === student.grade && cls.section === student.section);
+            const cls = await resolveClassForStudent({ grade: student.grade, section: student.section });
+            return Boolean(cls && String(cls._id) === String(notification.target_class_id));
         }
     }
     return false;
@@ -138,7 +139,7 @@ const getUserNotifications = async (req, res, next) => {
                 if (student.class_id) {
                     query.$or.push({ recipient_role: 'class-students', target_class_id: student.class_id });
                 } else if (student.grade && student.section) {
-                    const cls = await Class.findOne(activeFilter({ name: student.grade, section: student.section }));
+                    const cls = await resolveClassForStudent({ grade: student.grade, section: student.section });
                     if (cls) query.$or.push({ recipient_role: 'class-students', target_class_id: cls._id });
                 }
             }
