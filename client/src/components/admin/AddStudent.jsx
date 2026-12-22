@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { BsEye, BsEyeSlash, BsKey } from 'react-icons/bs';
 import BackButton from '../BackButton';
 import api from '../../api';
+import { useToast } from '../../context/ToastContext';
 
 const DEFAULT_GRADES = [
   'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5',
@@ -34,8 +36,12 @@ const AddStudent = () => {
   });
   const [classes, setClasses] = useState([]);
   const [error, setError] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const navigate = useNavigate();
+  const { toast } = useToast();
   const { id } = useParams();
 
   useEffect(() => {
@@ -151,6 +157,24 @@ const AddStudent = () => {
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save student.');
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.error('New password must be at least 6 characters.');
+      return;
+    }
+    setResetting(true);
+    try {
+      await api.put(`/student/student/${id}/reset-password`, { newPassword });
+      setNewPassword('');
+      toast.success(`Password reset for ${form.username || 'student'}.`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to reset password.');
+    } finally {
+      setResetting(false);
     }
   };
 
@@ -289,6 +313,47 @@ const AddStudent = () => {
           </button>
         </form>
       </div>
+
+      {/* Reset Password Section (only when editing) */}
+      {id && (
+        <form onSubmit={handleResetPassword} className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <BsKey className="text-[#D98A16]" size={18} aria-hidden="true" />
+            <h2 className="text-base font-bold text-[var(--color-text)]">Reset Student Password</h2>
+          </div>
+          <p className="text-xs text-[var(--color-muted)]">
+            Set a new password for <strong>{form.username || 'this student'}</strong> if they forgot it.
+          </p>
+          <div className="relative">
+            <label htmlFor="st-reset-pw" className="sr-only">New Password</label>
+            <input
+              id="st-reset-pw"
+              type={showNewPassword ? 'text' : 'password'}
+              minLength={6}
+              required
+              placeholder="Enter new password (min 6 characters)"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className={`${inputCls} pr-12`}
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPassword((v) => !v)}
+              aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+              className="absolute right-0 top-0 h-[44px] w-11 flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-text)]"
+            >
+              {showNewPassword ? <BsEyeSlash size={16} aria-hidden="true" /> : <BsEye size={16} aria-hidden="true" />}
+            </button>
+          </div>
+          <button
+            type="submit"
+            disabled={resetting || newPassword.length < 6}
+            className="min-h-[44px] px-6 bg-[#D98A16] hover:bg-[#B87310] disabled:opacity-60 text-white font-semibold rounded-[6px] text-sm transition-colors"
+          >
+            {resetting ? 'Resetting...' : 'Reset Password'}
+          </button>
+        </form>
+      )}
     </div>
   );
 };

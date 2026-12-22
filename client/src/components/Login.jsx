@@ -2,9 +2,11 @@ import React, { useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   BsEye, BsEyeSlash, BsArrowLeft, BsMortarboard,
-  BsPersonWorkspace, BsShield, BsExclamationCircle
+  BsPersonWorkspace, BsShield, BsExclamationCircle,
+  BsInfoCircle, BsBuilding, BsClock, BsTelephone
 } from 'react-icons/bs';
 import { useAuth } from '../context/AuthContext';
+import { schoolContent } from '../content/schoolContent';
 import AuthLayout from './editorial/AuthLayout';
 import campusImg from '../assets/school/campus.jpg';
 import libraryImg from '../assets/school/library.jpg';
@@ -58,6 +60,7 @@ const Login = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPopup, setShowForgotPopup] = useState(false);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -181,12 +184,13 @@ const Login = () => {
             >
               Password
             </label>
-            <Link
-              to="/forgot-password"
+            <button
+              type="button"
+              onClick={() => setShowForgotPopup(true)}
               className="text-xs font-medium text-[#1E3A5F] dark:text-[#93C5FD] hover:underline"
             >
               Forgot password?
-            </Link>
+            </button>
           </div>
           <div className="relative">
             <input
@@ -235,6 +239,40 @@ const Login = () => {
           All portal options
         </Link>
       </div>
+
+      {/* Forgot Password Popup */}
+      {showForgotPopup && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="login-forgot-title"
+        >
+          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-6 max-w-sm w-full shadow-xl space-y-4 text-center">
+            <div className="w-12 h-12 mx-auto rounded-full bg-[#FEF3C7] dark:bg-[#3A2E14] text-[#D98A16] flex items-center justify-center">
+              <BsInfoCircle size={24} aria-hidden="true" />
+            </div>
+            <h2 id="login-forgot-title" className="text-xl font-bold text-[var(--color-text)]">
+              Meet the Admin Office
+            </h2>
+            <p className="text-sm text-[var(--color-muted)] leading-relaxed">
+              Please meet the <strong>School Admin Office</strong> to reset your password securely.
+            </p>
+            <div className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3 text-xs text-[var(--color-text)] space-y-1.5 text-left">
+              <p className="flex items-center gap-2"><BsBuilding className="text-[#D98A16] shrink-0" aria-hidden="true" /> {schoolContent.name}</p>
+              <p className="flex items-center gap-2"><BsClock className="text-[#D98A16] shrink-0" aria-hidden="true" /> {schoolContent.officeHours}</p>
+              <p className="flex items-center gap-2"><BsTelephone className="text-[#D98A16] shrink-0" aria-hidden="true" /> {schoolContent.phone}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowForgotPopup(false)}
+              className="w-full min-h-[44px] rounded-[6px] bg-[#1E3A5F] hover:bg-[#162C49] text-white font-semibold text-sm"
+            >
+              Okay, Got It
+            </button>
+          </div>
+        </div>
+      )}
     </AuthLayout>
   );
 };

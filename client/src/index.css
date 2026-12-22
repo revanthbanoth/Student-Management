@@ -7,13 +7,13 @@
   --font-sans: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
   --color-navy: #1E3A5F;
   --color-navy-dark: #162C49;
-  --color-bg: #FAF8F4;
-  --color-paper: #F3EFE7;
-  --color-surface: #FFFFFF;
-  --color-border: #E5E0D5;
-  --color-text: #1F2933;
-  --color-muted: #52606D;
-  --color-mustard: #C98A1B;
+  --color-bg: #FBF6EC;
+  --color-paper: #F4EDE0;
+  --color-surface: #FDF9F1;
+  --color-border: #E6DCC8;
+  --color-text: #1C1917;
+  --color-muted: #5C5449;
+  --color-mustard: #D98A16;
   --color-brick: #A4432F;
   color-scheme: light;
 }
@@ -56,8 +56,10 @@ html[data-theme="dark"] {
 
 .paper-bg {
   background-color: var(--color-paper);
-  background-image: radial-gradient(rgba(30, 58, 95, 0.05) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image:
+    linear-gradient(to right, rgba(164, 130, 74, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(164, 130, 74, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 html[data-theme="dark"] .paper-bg {
