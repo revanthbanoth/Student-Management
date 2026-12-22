@@ -1,5 +1,8 @@
 const Class = require('../models/Class');
 const Student = require('../models/Student');
+const TeacherAssignment = require('../models/TeacherAssignment');
+
+const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const normalizeDateUtc = (input) => {
     if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
@@ -19,19 +22,54 @@ const activeFilter = (extra = {}) => ({
     ...extra
 });
 
+// Matches both "10" and "Grade 10" (case-insensitive, ignoring extra whitespace)
+const gradeMatchRegex = (grade) => {
+    const trimmed = String(grade || '').trim();
+    const numeric = trimmed.replace(/^(grade|class)\s*/i, '').trim();
+    if (numeric && /^\d+$/.test(numeric)) {
+        return new RegExp(`^\\s*(?:(?:grade|class)\\s*)?${escapeRegex(numeric)}\\s*$`, 'i');
+    }
+    return new RegExp(`^\\s*${escapeRegex(trimmed)}\\s*$`, 'i');
+};
+
+const sectionMatchRegex = (section) =>
+    new RegExp(`^\\s*${escapeRegex(String(section || '').trim())}\\s*$`, 'i');
+
+const classStudentFilter = (cls) => {
+    if (!cls) return activeFilter({ _id: null });
+    const orClauses = [{ class_id: cls._id }];
+    if (cls.name && cls.section) {
+        orClauses.push({
+            grade: gradeMatchRegex(cls.name),
+            section: sectionMatchRegex(cls.section)
+        });
+    } else if (cls.name) {
+        orClauses.push({ grade: gradeMatchRegex(cls.name) });
+    }
+    return activeFilter({ $or: orClauses });
+};
+
 const resolveClassForStudent = async ({ class_id, grade, section }) => {
     if (class_id) {
         return Class.findOne(activeFilter({ _id: class_id }));
     }
     if (grade && section) {
-        return Class.findOne(activeFilter({ name: grade, section }));
+        return Class.findOne(activeFilter({
+            name: gradeMatchRegex(grade),
+            section: sectionMatchRegex(section)
+        }));
     }
     return null;
 };
 
 const isTeacherAssignedToClass = async (teacherId, cls) => {
-    if (!cls) return false;
-    return String(cls.teacher_id) === String(teacherId);
+    if (!cls || !teacherId) return false;
+    if (String(cls.teacher_id) === String(teacherId)) return true;
+    const assignment = await TeacherAssignment.exists(activeFilter({
+        teacher_id: teacherId,
+        class_id: cls._id
+    }));
+    return Boolean(assignment);
 };
 
 const isTeacherAssignedToStudent = async (teacherId, studentId) => {
@@ -52,6 +90,9 @@ const isTeacherAssignedToStudent = async (teacherId, studentId) => {
 module.exports = {
     normalizeDateUtc,
     activeFilter,
+    gradeMatchRegex,
+    sectionMatchRegex,
+    classStudentFilter,
     resolveClassForStudent,
     isTeacherAssignedToClass,
     isTeacherAssignedToStudent

@@ -7,7 +7,8 @@ const Timetable = require('../models/Timetable');
 const {
     activeFilter,
     isTeacherAssignedToClass,
-    isTeacherAssignedToStudent
+    isTeacherAssignedToStudent,
+    classStudentFilter
 } = require('../services/accessService');
 const {
     recordAttendance,
@@ -199,7 +200,7 @@ const getClassAnalytics = async (req, res, next) => {
             return res.status(403).json({ message: 'You are not assigned to this class.' });
         }
 
-        const students = await Student.find(activeFilter({ grade: cls.name, section: cls.section })).sort({ roll: 1 });
+        const students = await Student.find(classStudentFilter(cls)).sort({ roll: 1 });
         const studentIds = students.map((s) => s._id);
 
         const [attendanceDocs, markDocs] = await Promise.all([

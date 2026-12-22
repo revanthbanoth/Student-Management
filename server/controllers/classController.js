@@ -1,4 +1,5 @@
 const Class = require('../models/Class');
+const TeacherAssignment = require('../models/TeacherAssignment');
 const Notification = require('../models/Notification');
 const { activeFilter } = require('../services/accessService');
 const { logAudit } = require('../services/auditService');
@@ -51,8 +52,18 @@ const listClassesByTeacher = async (req, res, next) => {
         if (req.user.role === 'teacher' && req.user.id !== req.params.id) {
             return res.status(403).json({ message: 'You can only view your own assigned classes.' });
         }
-        const classes = await Class.find(activeFilter({ teacher_id: req.params.id }));
-        return res.json(classes);
+        const [directClasses, assignments] = await Promise.all([
+            Class.find(activeFilter({ teacher_id: req.params.id })),
+            TeacherAssignment.find(activeFilter({ teacher_id: req.params.id })).select('class_id')
+        ]);
+        const assignedIds = assignments.map((a) => a.class_id).filter(Boolean);
+        const extraClasses = assignedIds.length > 0
+            ? await Class.find(activeFilter({ _id: { $in: assignedIds } }))
+            : [];
+
+        const map = new Map();
+        [...directClasses, ...extraClasses].forEach((c) => map.set(String(c._id), c));
+        return res.json(Array.from(map.values()));
     } catch (err) {
         return next(err);
     }

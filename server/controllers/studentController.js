@@ -6,13 +6,20 @@ const Student = require('../models/Student');
 const Class = require('../models/Class');
 const Notification = require('../models/Notification');
 const { registerStudentSchema } = require('../validators/schemas');
-const { activeFilter, resolveClassForStudent } = require('../services/accessService');
+const {
+    activeFilter,
+    resolveClassForStudent,
+    gradeMatchRegex,
+    sectionMatchRegex,
+    classStudentFilter,
+    isTeacherAssignedToClass
+} = require('../services/accessService');
 const { logAudit } = require('../services/auditService');
 
 const buildStudentFilter = ({ search, grade, section, status }) => {
     const filter = activeFilter();
-    if (grade) filter.grade = grade;
-    if (section) filter.section = section;
+    if (grade) filter.grade = gradeMatchRegex(grade);
+    if (section) filter.section = sectionMatchRegex(section);
     if (status) filter.status = status;
     if (search && search.trim()) {
         const regex = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -28,7 +35,7 @@ const buildStudentFilter = ({ search, grade, section, status }) => {
 
 const listByGrade = async (req, res, next) => {
     try {
-        const students = await Student.find(activeFilter({ grade: req.params.grade }));
+        const students = await Student.find(activeFilter({ grade: gradeMatchRegex(req.params.grade) }));
         return res.json(students);
     } catch (err) {
         return next(err);
@@ -38,17 +45,23 @@ const listByGrade = async (req, res, next) => {
 const listByGradeAndSection = async (req, res, next) => {
     try {
         const { grade, section } = req.params;
+        const matchedClass = await Class.findOne(activeFilter({
+            name: gradeMatchRegex(grade),
+            section: sectionMatchRegex(section)
+        }));
+
         if (req.user.role === 'teacher') {
-            const assignedClass = await Class.findOne(activeFilter({
-                name: grade,
-                section,
-                teacher_id: req.user.id
-            }));
-            if (!assignedClass) {
+            const allowed = matchedClass && (await isTeacherAssignedToClass(req.user.id, matchedClass));
+            if (!allowed) {
                 return res.status(403).json({ message: 'You are not assigned to this class section.' });
             }
         }
-        const students = await Student.find(activeFilter({ grade, section }));
+
+        const filter = matchedClass
+            ? classStudentFilter(matchedClass)
+            : activeFilter({ grade: gradeMatchRegex(grade), section: sectionMatchRegex(section) });
+
+        const students = await Student.find(filter).sort({ roll: 1 });
         return res.json(students);
     } catch (err) {
         return next(err);
