@@ -7,18 +7,21 @@ import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import ThemeToggle from './components/ThemeToggle';
 import ServerWakeBanner from './components/ServerWakeBanner';
-import LoadingSpinner from './components/ui/LoadingSpinner';
 
-const Home = lazy(() => import('./pages/Home'));
+// Eager imports for main entry & dashboards so refresh never flashes "Loading page..."
+import Home from './pages/Home';
+import Login from './components/Login';
+import AdminDashboard from './components/admin/AdminDashboard';
+import DashboardHome from './components/admin/DashboardHome';
+import Students from './components/admin/Students';
+import StudentDashboard from './components/StudentDashboard';
+import TeacherDashboard from './components/TeacherDashboard';
+
 const ChooseUser = lazy(() => import('./components/ChooseUser'));
-const Login = lazy(() => import('./components/Login'));
 const ForgotPassword = lazy(() => import('./components/ForgotPassword'));
 const ResetPassword = lazy(() => import('./components/ResetPassword'));
 const ChangePassword = lazy(() => import('./components/ChangePassword'));
 
-const AdminDashboard = lazy(() => import('./components/admin/AdminDashboard'));
-const DashboardHome = lazy(() => import('./components/admin/DashboardHome'));
-const Students = lazy(() => import('./components/admin/Students'));
 const AddStudent = lazy(() => import('./components/admin/AddStudent'));
 const Teachers = lazy(() => import('./components/admin/Teachers'));
 const AddTeacher = lazy(() => import('./components/admin/AddTeacher'));
@@ -32,10 +35,8 @@ const PromoteStudents = lazy(() => import('./components/admin/PromoteStudents'))
 const Fees = lazy(() => import('./components/admin/Fees'));
 const SchoolSettings = lazy(() => import('./components/admin/SchoolSettings'));
 
-const StudentDashboard = lazy(() => import('./components/StudentDashboard'));
 const StudentMarks = lazy(() => import('./components/StudentMarks'));
 const HallTicket = lazy(() => import('./components/HallTicket'));
-const TeacherDashboard = lazy(() => import('./components/TeacherDashboard'));
 const AddMarks = lazy(() => import('./components/AddMarks'));
 const ViewExams = lazy(() => import('./components/ViewExams'));
 const ViewNotifications = lazy(() => import('./components/ViewNotifications'));
@@ -63,7 +64,7 @@ function App() {
         <ToastProvider>
           <AuthProvider>
             <BrowserRouter>
-              <Suspense fallback={<div className="min-h-screen bg-[var(--color-bg)] flex items-center justify-center"><LoadingSpinner label="Loading page..." /></div>}>
+              <Suspense fallback={<div className="min-h-screen bg-[var(--color-bg)]" />}>
                 <Routes>
                   <Route path="/" element={<Home />} />
                   <Route path="/portal" element={<ChooseUser />} />

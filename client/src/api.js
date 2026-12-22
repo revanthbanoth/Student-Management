@@ -40,6 +40,7 @@ export const clearAuthTokens = () => {
     sessionStorage.removeItem('accessToken');
     sessionStorage.removeItem('refreshToken');
     sessionStorage.removeItem('sessionUser');
+    sessionStorage.removeItem('dashboardStatsCache');
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('role');

@@ -20,19 +20,30 @@ const formatGreetingDate = () =>
     year: 'numeric'
   });
 
+const DEFAULT_STATS = {
+  students: 0,
+  teachers: 0,
+  classes: 0,
+  subjects: 0,
+  currentAcademicYear: null,
+  studentsByGrade: [],
+  genderBreakdown: [],
+  todayAttendance: { present: 0, absent: 0, total: 0 },
+  recentAudit: []
+};
+
+const readCachedStats = () => {
+  try {
+    const raw = sessionStorage.getItem('dashboardStatsCache');
+    return raw ? { ...DEFAULT_STATS, ...JSON.parse(raw) } : DEFAULT_STATS;
+  } catch {
+    return DEFAULT_STATS;
+  }
+};
+
 const DashboardHome = () => {
   const { theme } = useTheme();
-  const [stats, setStats] = useState({
-    students: 0,
-    teachers: 0,
-    classes: 0,
-    subjects: 0,
-    currentAcademicYear: null,
-    studentsByGrade: [],
-    genderBreakdown: [],
-    todayAttendance: { present: 0, absent: 0, total: 0 },
-    recentAudit: []
-  });
+  const [stats, setStats] = useState(readCachedStats);
 
   const [recipient, setRecipient] = useState('all-teachers');
   const [teachers, setTeachers] = useState([]);
@@ -45,7 +56,10 @@ const DashboardHome = () => {
 
   useEffect(() => {
     api.get('/dashboard/stats')
-      .then((res) => setStats(res.data))
+      .then((res) => {
+        setStats(res.data);
+        try { sessionStorage.setItem('dashboardStatsCache', JSON.stringify(res.data)); } catch { /* ignore */ }
+      })
       .catch((err) => console.error('Error fetching stats:', err));
 
     api.get('/teacher/teachers')
