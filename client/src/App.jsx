@@ -1,11 +1,10 @@
 import React, { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { AuthProvider } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
-import ThemeToggle from './components/ThemeToggle';
 import ServerWakeBanner from './components/ServerWakeBanner';
 
 // Eager imports for main entry & dashboards so refresh never flashes "Loading page..."
@@ -40,22 +39,6 @@ const HallTicket = lazy(() => import('./components/HallTicket'));
 const AddMarks = lazy(() => import('./components/AddMarks'));
 const ViewExams = lazy(() => import('./components/ViewExams'));
 const ViewNotifications = lazy(() => import('./components/ViewNotifications'));
-
-const FloatingThemeToggle = () => {
-  const { pathname } = useLocation();
-  const hasOwnToggle =
-    pathname === '/' ||
-    pathname === '/portal' ||
-    pathname.startsWith('/login') ||
-    pathname.startsWith('/dashboard') ||
-    pathname === '/teacher/dashboard' ||
-    pathname === '/student/dashboard' ||
-    pathname === '/forgot-password' ||
-    pathname === '/reset-password' ||
-    pathname === '/change-password';
-  if (hasOwnToggle) return null;
-  return <ThemeToggle />;
-};
 
 function App() {
   return (
@@ -108,7 +91,6 @@ function App() {
               </Routes>
             </Suspense>
               <ServerWakeBanner />
-              <FloatingThemeToggle />
             </BrowserRouter>
           </AuthProvider>
         </ToastProvider>

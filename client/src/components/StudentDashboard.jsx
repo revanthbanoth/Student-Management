@@ -485,6 +485,19 @@ const StudentDashboard = () => {
               </div>
             </div>
 
+            {/* How to Pay Fees guide */}
+            <div className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[8px] p-4 sm:p-5 space-y-1.5">
+              <h2 className="text-sm font-bold text-[var(--color-text)]">How to Pay Fees</h2>
+              <p className="text-sm text-[var(--color-muted)] leading-relaxed">
+                Fee payments are collected at the <strong>School Admin Office</strong> via <strong>Cash, UPI, Bank Transfer, or Cheque</strong>.
+                Once the office records your payment, your balance updates and the downloadable PDF receipt appears in the table below.
+              </p>
+              <p className="text-xs text-[var(--color-muted)] pt-1">
+                Office hours: {schoolContent.officeHours} · Phone: {schoolContent.phone}
+                {schoolContent.email ? ` · Email: ${schoolContent.email}` : ''}
+              </p>
+            </div>
+
             <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] overflow-x-auto">
               <table className="min-w-full text-left text-sm">
                 <thead className="bg-[var(--color-paper)] text-[var(--color-muted)] text-xs uppercase border-b border-[var(--color-border)]">
