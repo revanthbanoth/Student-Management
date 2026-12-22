@@ -2,6 +2,27 @@ import React, { useEffect, useState } from 'react';
 import api from '../../api';
 import BackButton from '../BackButton';
 
+const normalizeGradeKey = (value = '') =>
+  String(value)
+    .trim()
+    .toLowerCase()
+    .replace(/^(grade|class|std|standard)\s*/i, '')
+    .replace(/(st|nd|rd|th)(\s*(grade|class|std|standard))?$/i, '')
+    .replace(/\s*(grade|class|std|standard)$/i, '')
+    .trim();
+
+const normalizeSectionKey = (value = '') => String(value).trim().toLowerCase();
+
+const studentMatchesClass = (student, cls) => {
+  if (!cls) return false;
+  const studentClassId = student.class_id?._id || student.class_id;
+  if (studentClassId && String(studentClassId) === String(cls._id)) return true;
+  return (
+    normalizeGradeKey(student.grade) === normalizeGradeKey(cls.name) &&
+    normalizeSectionKey(student.section) === normalizeSectionKey(cls.section)
+  );
+};
+
 const PromoteStudents = () => {
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -23,7 +44,7 @@ const PromoteStudents = () => {
 
   const sourceClass = classes.find((c) => c._id === sourceClassId);
   const filteredStudents = sourceClass
-    ? students.filter((s) => s.grade === sourceClass.name && s.section === sourceClass.section)
+    ? students.filter((s) => studentMatchesClass(s, sourceClass))
     : [];
 
   const toggleId = (id) => {
