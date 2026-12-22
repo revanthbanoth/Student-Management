@@ -72,7 +72,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
   };
 
   const content = (
-    <div className="w-64 bg-[var(--color-surface)] text-[var(--color-text)] h-full min-h-screen flex flex-col border-r border-[var(--color-border)]">
+    <div className="w-64 bg-[var(--color-surface)] text-[var(--color-text)] h-full flex flex-col border-r border-[var(--color-border)] overflow-hidden">
       {/* Brand header */}
       <div className="px-4 h-16 flex items-center justify-between border-b border-[var(--color-border)] shrink-0">
         <Link
@@ -104,8 +104,8 @@ const Sidebar = ({ isOpen = false, onClose }) => {
         )}
       </div>
 
-      {/* Grouped navigation */}
-      <nav className="flex-1 py-4 px-3 overflow-y-auto space-y-5" aria-label="Admin Navigation">
+      {/* Grouped navigation (only this area scrolls) */}
+      <nav className="flex-1 min-h-0 py-4 px-3 overflow-y-auto space-y-5" aria-label="Admin Navigation">
         {NAV_GROUPS.map((group) => (
           <div key={group.title}>
             <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
@@ -164,7 +164,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
   return (
     <>
       {/* Desktop fixed sidebar */}
-      <aside className="hidden lg:block sticky top-0 h-screen shrink-0">{content}</aside>
+      <aside className="hidden lg:block fixed inset-y-0 left-0 z-30 w-64 h-screen">{content}</aside>
 
       {/* Mobile / tablet slide-in drawer */}
       <AnimatePresence>

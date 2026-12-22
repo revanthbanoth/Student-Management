@@ -10,11 +10,11 @@ const AdminDashboard = () => {
   const { theme, toggleTheme } = useTheme();
 
   return (
-    <div className="flex min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] overflow-x-hidden">
+    <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] overflow-x-hidden">
       {/* Desktop fixed sidebar & mobile/tablet drawer */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex flex-col min-w-0 min-h-screen lg:pl-64">
         {/* Mobile & tablet top bar */}
         <header className="lg:hidden sticky top-0 z-30 h-14 flex items-center justify-between px-3 bg-[var(--color-surface)] border-b border-[var(--color-border)]">
           <button
@@ -38,7 +38,7 @@ const AdminDashboard = () => {
           </button>
         </header>
 
-        <main className="flex-1 px-4 py-6 md:px-8 md:py-8 overflow-y-auto">
+        <main className="flex-1 px-4 py-6 md:px-8 md:py-8">
           <div className="max-w-7xl mx-auto">
             <Outlet />
           </div>
