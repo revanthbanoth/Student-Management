@@ -137,6 +137,9 @@ api.interceptors.response.use(
                                 refreshToken: res.data.refreshToken
                             });
                         }
+                        if (res.data?.user) {
+                            setSessionUser(res.data.user);
+                        }
                         if (res.data?.csrfToken) {
                             setCsrfToken(res.data.csrfToken);
                         }

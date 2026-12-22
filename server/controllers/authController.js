@@ -65,7 +65,8 @@ const login = async (req, res, next) => {
 };
 
 const refresh = (req, res) => {
-    const token = req.cookies?.refreshToken || req.body?.refreshToken;
+    // Prefer the explicit per-tab refreshToken from body over shared browser cookies
+    const token = req.body?.refreshToken || req.cookies?.refreshToken;
     if (!token) return res.status(401).json({ message: 'Refresh token missing.' });
     try {
         const decoded = verifyRefreshToken(token);
