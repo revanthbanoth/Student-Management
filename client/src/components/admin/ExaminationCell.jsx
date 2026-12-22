@@ -20,6 +20,8 @@ const ExaminationCell = () => {
   const [hallTicketModal, setHallTicketModal] = useState({ open: false, exam: null });
   const [targetAudience, setTargetAudience] = useState('all-students');
   const [selectedGrade, setSelectedGrade] = useState('');
+  const [releasing, setReleasing] = useState(false);
+  const [releaseError, setReleaseError] = useState('');
   const [classList, setClassList] = useState([]);
 
   const [manageModal, setManageModal] = useState({ open: false, exam: null });
@@ -127,11 +129,21 @@ const ExaminationCell = () => {
     setHallTicketModal({ open: true, exam });
     setTargetAudience('all-students');
     setSelectedGrade('');
+    setReleaseError('');
   };
 
   const confirmSendHallTicket = async () => {
     const { exam } = hallTicketModal;
     if (!exam) return;
+
+    if (targetAudience === 'grade-students' && !selectedGrade) {
+      setReleaseError('Please select a grade before releasing the hall ticket.');
+      toast.error('Please select a grade/class');
+      return;
+    }
+
+    setReleasing(true);
+    setReleaseError('');
 
     try {
       await api.put(`/exam/release/${exam._id}`);
@@ -143,23 +155,30 @@ const ExaminationCell = () => {
       };
 
       if (targetAudience === 'grade-students') {
-        if (!selectedGrade) {
-          toast.error('Please select a grade/class');
-          return;
-        }
         payload.target_grade = selectedGrade;
         payload.message = `Hall Ticket released for ${exam.title} (Grade: ${selectedGrade}). Check your Examination Schedule.`;
       }
 
-      const res = await api.post('/notification/send', payload);
-      if (res.data.sent) {
+      try {
+        await api.post('/notification/send', payload);
+        toast.success(`Hall ticket released & notified for ${exam.title}.`);
         setStatus({ type: 'success', message: `Hall Ticket released and sent to students for ${exam.title}.` });
-        setHallTicketModal({ open: false, exam: null });
-        fetchExams();
+      } catch (notifErr) {
+        const notifMsg = notifErr.response?.data?.message || 'Notification could not be sent.';
+        toast.error(`Hall ticket released, but ${notifMsg}`);
+        setStatus({ type: 'error', message: `Hall ticket released, but ${notifMsg}` });
       }
+
+      setHallTicketModal({ open: false, exam: null });
+      fetchExams();
     } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to release hall ticket. Please try again.';
       console.error(err);
-      setStatus({ type: 'error', message: 'Failed to send Hall Ticket notification.' });
+      setReleaseError(msg);
+      toast.error(msg);
+      setStatus({ type: 'error', message: msg });
+    } finally {
+      setReleasing(false);
     }
   };
 
@@ -206,9 +225,17 @@ const ExaminationCell = () => {
               )}
             </div>
 
+            {releaseError && (
+              <div role="alert" className="p-3 rounded-[6px] bg-[#FEF2F2] dark:bg-[#3A1E1E] border border-[#FECACA] dark:border-[#7F1D1D] text-sm text-[#A4432F] dark:text-[#FCA5A5]">
+                {releaseError}
+              </div>
+            )}
+
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setHallTicketModal({ open: false, exam: null })} className="min-h-[40px] px-4 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)] text-sm font-medium">Cancel</button>
-              <button type="button" onClick={confirmSendHallTicket} className="min-h-[40px] bg-[#1E3A5F] hover:bg-[#162C49] text-white px-5 rounded-[6px] font-semibold text-sm">Send Notification</button>
+              <button type="button" disabled={releasing} onClick={() => setHallTicketModal({ open: false, exam: null })} className="min-h-[40px] px-4 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)] text-sm font-medium disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={releasing} onClick={confirmSendHallTicket} className="min-h-[40px] bg-[#1E3A5F] hover:bg-[#162C49] text-white px-5 rounded-[6px] font-semibold text-sm disabled:opacity-60">
+                {releasing ? 'Releasing...' : 'Release & Notify'}
+              </button>
             </div>
           </div>
         </div>

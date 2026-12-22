@@ -2,7 +2,12 @@ const Notification = require('../models/Notification');
 const Student = require('../models/Student');
 const Class = require('../models/Class');
 const { sendNotificationSchema } = require('../validators/schemas');
-const { isTeacherAssignedToStudent, isTeacherAssignedToClass, activeFilter } = require('../services/accessService');
+const {
+    isTeacherAssignedToStudent,
+    isTeacherAssignedToClass,
+    activeFilter,
+    gradeMatchRegex
+} = require('../services/accessService');
 const { uploadBufferToCloudinary, getSignedAttachmentUrl } = require('../utils/cloudinary');
 
 const canAccessNotification = async (user, notification) => {
@@ -16,7 +21,7 @@ const canAccessNotification = async (user, notification) => {
         if (notification.recipient_role === 'student' && String(notification.recipient_id) === user.id) return true;
         if (notification.recipient_role === 'grade-students') {
             const student = await Student.findOne(activeFilter({ _id: user.id }));
-            return Boolean(student && student.grade === notification.target_grade);
+            return Boolean(student && notification.target_grade && gradeMatchRegex(notification.target_grade).test(student.grade || ''));
         }
         if (notification.recipient_role === 'class-students') {
             const student = await Student.findOne(activeFilter({ _id: user.id }));
@@ -129,7 +134,7 @@ const getUserNotifications = async (req, res, next) => {
             query.$or.push({ recipient_role: 'all-students' });
             const student = await Student.findOne(activeFilter({ _id: userId }));
             if (student) {
-                query.$or.push({ recipient_role: 'grade-students', target_grade: student.grade });
+                query.$or.push({ recipient_role: 'grade-students', target_grade: gradeMatchRegex(student.grade) });
                 if (student.class_id) {
                     query.$or.push({ recipient_role: 'class-students', target_class_id: student.class_id });
                 } else if (student.grade && student.section) {
