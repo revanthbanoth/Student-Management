@@ -21,18 +21,18 @@ const TABS = [
 ];
 
 const AttendanceRing = ({ percentage = 0, good = true }) => {
-  const radius = 34;
+  const radius = 38;
   const circumference = 2 * Math.PI * radius;
-  const clamped = Math.max(0, Math.min(100, percentage));
+  const clamped = Math.max(0, Math.min(100, Math.round(Number(percentage) || 0)));
   const offset = circumference - (clamped / 100) * circumference;
 
   return (
-    <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
-      <svg className="w-20 h-20 -rotate-90" viewBox="0 0 80 80" aria-hidden="true">
-        <circle cx="40" cy="40" r={radius} fill="none" stroke="var(--color-border)" strokeWidth="7" />
+    <div className="relative w-24 h-24 flex items-center justify-center shrink-0">
+      <svg className="absolute inset-0 w-24 h-24 -rotate-90" viewBox="0 0 96 96" aria-hidden="true">
+        <circle cx="48" cy="48" r={radius} fill="none" stroke="var(--color-border)" strokeWidth="7" />
         <circle
-          cx="40"
-          cy="40"
+          cx="48"
+          cy="48"
           r={radius}
           fill="none"
           stroke={good ? '#15803D' : '#A4432F'}
@@ -43,7 +43,7 @@ const AttendanceRing = ({ percentage = 0, good = true }) => {
           style={{ transition: 'stroke-dashoffset 0.5s ease-out' }}
         />
       </svg>
-      <span className={`text-sm font-bold tabular-nums ${good ? 'text-[#15803D] dark:text-[#6EE7B7]' : 'text-[#A4432F] dark:text-[#FCA5A5]'}`}>
+      <span className={`relative z-10 text-lg font-bold tabular-nums leading-none ${good ? 'text-[#15803D] dark:text-[#6EE7B7]' : 'text-[#A4432F] dark:text-[#FCA5A5]'}`}>
         {clamped}%
       </span>
     </div>
@@ -65,6 +65,7 @@ const StudentDashboard = () => {
   const [homework, setHomework] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [fees, setFees] = useState(null);
+  const [marks, setMarks] = useState([]);
   const [leaveForm, setLeaveForm] = useState({ fromDate: '', toDate: '', reason: '' });
   const [notifications, setNotifications] = useState([]);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
@@ -84,6 +85,7 @@ const StudentDashboard = () => {
     api.get(`/academic/attendance/${studentId}/summary`).then((r) => setSummary(r.data)).catch(() => {});
     api.get(`/homework/student/${studentId}`).then((r) => setHomework(r.data)).catch(() => {});
     api.get(`/fee/student/${studentId}`).then((r) => setFees(r.data)).catch(() => {});
+    api.get(`/academic/marks/${studentId}`).then((r) => setMarks(Array.isArray(r.data) ? r.data : [])).catch(() => {});
     api.get(`/notification/user/student/${studentId}`).then((r) => setNotifications(r.data)).catch(() => {});
     loadLeaves();
   }, [studentId, loadLeaves]);
@@ -189,10 +191,18 @@ const StudentDashboard = () => {
               Class {student?.grade || '-'} – Section {student?.section || '-'} · Roll{' '}
               <span className="font-mono tabular-nums">{student?.roll || '-'}</span>
             </p>
-            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-[var(--color-muted)]">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-xs text-[var(--color-muted)]">
               {student?.email && <span className="inline-flex items-center gap-1"><BsEnvelope aria-hidden="true" /> {student.email}</span>}
               {student?.contact && <span className="inline-flex items-center gap-1 tabular-nums"><BsTelephone aria-hidden="true" /> {student.contact}</span>}
-              <span className="inline-flex items-center gap-1"><BsCalendarEvent aria-hidden="true" /> {student?.status || 'Active'}</span>
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-[4px] font-semibold text-[11px] ${
+                  (student?.status || 'Active') === 'Active'
+                    ? 'bg-[#ECFDF5] dark:bg-[#132E24] text-[#15803D] dark:text-[#6EE7B7]'
+                    : 'bg-[var(--color-paper)] text-[var(--color-muted)]'
+                }`}
+              >
+                {student?.status || 'Active'}
+              </span>
             </div>
           </div>
 
@@ -241,53 +251,129 @@ const StudentDashboard = () => {
         </div>
 
         {/* Overview */}
-        {activeTab === 'overview' && (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 space-y-2.5">
-              <h2 className="text-sm font-bold text-[var(--color-text)] flex items-center gap-2">
-                <BsCheckCircleFill className="text-[#15803D]" aria-hidden="true" /> Recent Attendance
-              </h2>
-              {attendance.slice(0, 5).map((att) => {
-                const vals = Object.values(att.periods || {}).filter(Boolean);
-                const p = vals.filter((v) => v === 'Present').length;
-                return (
-                  <div key={att._id} className="flex justify-between text-sm border-b border-[var(--color-border)] pb-1.5 tabular-nums">
-                    <span className="text-[var(--color-muted)]">{new Date(att.date).toLocaleDateString()}</span>
-                    <span className="font-semibold text-[var(--color-text)]">{p}/{vals.length}</span>
-                  </div>
-                );
-              })}
-              {attendance.length === 0 && <p className="text-sm text-[var(--color-muted)]">No attendance records yet.</p>}
-            </div>
+        {activeTab === 'overview' && (() => {
+          const latestMark = marks[0] || null;
+          const latestPct = latestMark && latestMark.max_score > 0
+            ? Math.round((latestMark.score / latestMark.max_score) * 100)
+            : 0;
 
-            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 flex flex-col justify-between gap-4">
-              <div>
-                <BsFileEarmarkText size={28} className="text-[#1E3A5F] dark:text-[#93C5FD] mb-2" aria-hidden="true" />
-                <h2 className="text-base font-bold text-[var(--color-text)]">Results & Report Card</h2>
-                <p className="text-sm text-[var(--color-muted)] mt-1">View your marks, grades, and print your report card.</p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => navigate('/student/marks')} className="min-h-[42px] flex-1 bg-[#1E3A5F] hover:bg-[#162C49] text-white px-4 rounded-[6px] font-semibold text-sm">
-                  View Marks
-                </button>
-                <button type="button" onClick={() => navigate('/student/exams')} className="min-h-[42px] flex-1 bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)] px-4 rounded-[6px] font-semibold text-sm">
-                  Exams
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 space-y-2.5">
-              <h2 className="text-sm font-bold text-[var(--color-text)]">Latest Notices</h2>
-              {notifications.slice(0, 4).map((n) => (
-                <div key={n._id} className="text-xs border-b border-[var(--color-border)] pb-2">
-                  <p className={n.isRead ? 'text-[var(--color-muted)]' : 'font-semibold text-[var(--color-text)]'}>{formatCurrencyInText(n.message)}</p>
-                  <span className="text-[var(--color-muted)] tabular-nums">{new Date(n.date).toLocaleDateString()}</span>
+          return (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+              {/* Recent Attendance */}
+              <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-[var(--color-text)] flex items-center gap-2">
+                    <BsCheckCircleFill className="text-[#15803D]" aria-hidden="true" /> Recent Attendance
+                  </h2>
                 </div>
-              ))}
-              {notifications.length === 0 && <p className="text-sm text-[var(--color-muted)]">No notifications yet.</p>}
+                <div className="flex-1 space-y-2">
+                  {attendance.slice(0, 5).map((att) => {
+                    const vals = Object.values(att.periods || {}).filter(Boolean);
+                    const p = vals.filter((v) => v === 'Present').length;
+                    const isFull = vals.length > 0 && p === vals.length;
+                    const isAbsent = vals.length > 0 && p === 0;
+                    return (
+                      <div key={att._id} className="flex items-center justify-between text-sm border-b border-[var(--color-border)] pb-1.5 tabular-nums">
+                        <span className="inline-flex items-center gap-2 text-[var(--color-muted)]">
+                          <span
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              isFull ? 'bg-[#15803D]' : isAbsent ? 'bg-[#A4432F]' : 'bg-[#D98A16]'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          {new Date(att.date).toLocaleDateString()}
+                        </span>
+                        <span className={`font-semibold ${isAbsent ? 'text-[#A4432F] dark:text-[#FCA5A5]' : 'text-[var(--color-text)]'}`}>
+                          {p}/{vals.length}
+                        </span>
+                      </div>
+                    );
+                  })}
+                  {attendance.length === 0 && (
+                    <p className="text-sm text-[var(--color-muted)] py-6 text-center">
+                      Your attendance history will appear here once marked.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('attendance')}
+                  className="mt-auto text-left text-xs font-semibold text-[#1E3A5F] dark:text-[#93C5FD] hover:underline pt-1"
+                >
+                  View all attendance →
+                </button>
+              </div>
+
+              {/* Results & Report Card */}
+              <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <BsFileEarmarkText size={18} className="text-[#1E3A5F] dark:text-[#93C5FD] shrink-0" aria-hidden="true" />
+                  <h2 className="text-sm font-bold text-[var(--color-text)]">Results & Report Card</h2>
+                </div>
+                <div className="flex-1 flex flex-col justify-center">
+                  {latestMark ? (
+                    <div className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3.5 space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+                        Latest Result · {latestMark.exam_type}
+                      </p>
+                      <p className="text-base font-bold text-[var(--color-text)]">{latestMark.subject}</p>
+                      <div className="flex items-baseline justify-between pt-1 tabular-nums">
+                        <span className="text-sm text-[var(--color-muted)]">
+                          {latestMark.score} / {latestMark.max_score}
+                        </span>
+                        <span className={`text-lg font-bold ${latestPct >= 40 ? 'text-[#15803D] dark:text-[#6EE7B7]' : 'text-[#A4432F] dark:text-[#FCA5A5]'}`}>
+                          {latestPct}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--color-muted)] tabular-nums">
+                        {marks.length} result{marks.length === 1 ? '' : 's'} recorded in total
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-sm text-[var(--color-muted)] py-6 text-center">
+                      No exam results posted yet. Check back after your next test.
+                    </p>
+                  )}
+                </div>
+                <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                  <button type="button" onClick={() => navigate('/student/marks')} className="min-h-[42px] flex-1 bg-[#1E3A5F] hover:bg-[#162C49] text-white px-4 rounded-[6px] font-semibold text-sm">
+                    View results
+                  </button>
+                  <button type="button" onClick={() => navigate('/student/exams')} className="min-h-[42px] flex-1 bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)] px-4 rounded-[6px] font-semibold text-sm">
+                    Exams
+                  </button>
+                </div>
+              </div>
+
+              {/* Latest Notices */}
+              <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 flex flex-col gap-3">
+                <h2 className="text-sm font-bold text-[var(--color-text)]">Latest Notices</h2>
+                <div className="flex-1 space-y-2">
+                  {notifications.slice(0, 4).map((n) => (
+                    <div key={n._id} className="text-xs border-b border-[var(--color-border)] pb-2">
+                      <p className={n.isRead ? 'text-[var(--color-muted)]' : 'font-semibold text-[var(--color-text)]'}>
+                        {formatCurrencyInText(n.message)}
+                      </p>
+                      <span className="text-[var(--color-muted)] tabular-nums">{new Date(n.date).toLocaleDateString()}</span>
+                    </div>
+                  ))}
+                  {notifications.length === 0 && (
+                    <p className="text-sm text-[var(--color-muted)] py-6 text-center">
+                      You’re all caught up — no notices right now.
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/student/notifications')}
+                  className="mt-auto text-left text-xs font-semibold text-[#1E3A5F] dark:text-[#93C5FD] hover:underline pt-1"
+                >
+                  View all notices →
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Attendance */}
         {activeTab === 'attendance' && (
