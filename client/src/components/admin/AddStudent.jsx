@@ -1,7 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import BackButton from '../BackButton';
 import api from '../../api';
+
+const DEFAULT_GRADES = [
+  'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5',
+  'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'
+];
+const DEFAULT_SECTIONS = ['A', 'B', 'C', 'D'];
 
 const inputCls =
   'w-full min-h-[44px] px-3 bg-[var(--color-surface)] border border-[var(--color-border)] text-base text-[var(--color-text)] rounded-[6px] focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]';
@@ -66,6 +72,24 @@ const AddStudent = () => {
     }
   }, [id]);
 
+  // Combine grades from existing classes + standard Grade 1–10 fallback
+  const gradeOptions = useMemo(() => {
+    const set = new Set([...classes.map((c) => c.name).filter(Boolean), ...DEFAULT_GRADES]);
+    if (form.grade) set.add(form.grade);
+    return Array.from(set);
+  }, [classes, form.grade]);
+
+  // Combine sections from matching grade's classes + standard A–D fallback
+  const sectionOptions = useMemo(() => {
+    const matching = classes
+      .filter((c) => !form.grade || c.name === form.grade)
+      .map((c) => c.section)
+      .filter(Boolean);
+    const set = new Set([...matching, ...DEFAULT_SECTIONS]);
+    if (form.section) set.add(form.section);
+    return Array.from(set).sort();
+  }, [classes, form.grade, form.section]);
+
   const handleClassSelect = (classId) => {
     const matched = classes.find((c) => c._id === classId);
     if (matched) {
@@ -73,6 +97,24 @@ const AddStudent = () => {
     } else {
       setForm((prev) => ({ ...prev, class_id: '' }));
     }
+  };
+
+  const handleGradeChange = (newGrade) => {
+    const matched = classes.find((c) => c.name === newGrade && c.section === form.section);
+    setForm((prev) => ({
+      ...prev,
+      grade: newGrade,
+      class_id: matched ? matched._id : ''
+    }));
+  };
+
+  const handleSectionChange = (newSection) => {
+    const matched = classes.find((c) => c.name === form.grade && c.section === newSection);
+    setForm((prev) => ({
+      ...prev,
+      section: newSection,
+      class_id: matched ? matched._id : ''
+    }));
   };
 
   const handleSubmit = async (e) => {
@@ -86,7 +128,7 @@ const AddStudent = () => {
       section: form.section,
       gender: form.gender,
       class_id: form.class_id || null,
-      admissionNumber: form.admissionNumber || undefined,
+      admissionNumber: form.admissionNumber ? form.admissionNumber.trim() : undefined,
       dateOfBirth: form.dateOfBirth || null,
       email: form.email,
       contact: form.contact,
@@ -154,11 +196,33 @@ const AddStudent = () => {
           </div>
           <div>
             <label htmlFor="st-grade" className={labelCls}>Grade *</label>
-            <input id="st-grade" className={inputCls} value={form.grade} onChange={setField('grade')} required />
+            <select
+              id="st-grade"
+              className={inputCls}
+              value={form.grade}
+              onChange={(e) => handleGradeChange(e.target.value)}
+              required
+            >
+              <option value="">Select Grade</option>
+              {gradeOptions.map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="st-section" className={labelCls}>Section *</label>
-            <input id="st-section" className={inputCls} value={form.section} onChange={setField('section')} required />
+            <select
+              id="st-section"
+              className={inputCls}
+              value={form.section}
+              onChange={(e) => handleSectionChange(e.target.value)}
+              required
+            >
+              <option value="">Select Section</option>
+              {sectionOptions.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label htmlFor="st-gender" className={labelCls}>Gender *</label>
@@ -179,8 +243,17 @@ const AddStudent = () => {
             </select>
           </div>
           <div>
-            <label htmlFor="st-adm" className={labelCls}>Admission No</label>
-            <input id="st-adm" className={inputCls} value={form.admissionNumber} onChange={setField('admissionNumber')} />
+            <label htmlFor="st-adm" className={labelCls}>
+              Admission No {!id && '(Auto-generated)'}
+            </label>
+            <input
+              id="st-adm"
+              className={`${inputCls} ${!id ? 'bg-[var(--color-paper)] text-[var(--color-muted)] cursor-not-allowed' : ''}`}
+              value={form.admissionNumber}
+              onChange={setField('admissionNumber')}
+              readOnly={!id}
+              placeholder={!id ? `Auto-generated (e.g. ADM-${new Date().getFullYear()}-0001)` : ''}
+            />
           </div>
           <div>
             <label htmlFor="st-dob" className={labelCls}>Date of Birth</label>

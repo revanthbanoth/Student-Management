@@ -55,9 +55,31 @@ const listByGradeAndSection = async (req, res, next) => {
     }
 };
 
+const generateAdmissionNumber = async () => {
+    const year = new Date().getFullYear();
+    const prefix = `ADM-${year}-`;
+    const latest = await Student.findOne({ admissionNumber: new RegExp(`^${prefix}\\d+$`) })
+        .sort({ admissionNumber: -1 })
+        .select('admissionNumber')
+        .lean();
+
+    let nextNum = 1;
+    if (latest?.admissionNumber) {
+        const parsed = parseInt(latest.admissionNumber.slice(prefix.length), 10);
+        if (!Number.isNaN(parsed)) nextNum = parsed + 1;
+    }
+
+    let candidate = `${prefix}${String(nextNum).padStart(4, '0')}`;
+    while (await Student.exists({ admissionNumber: candidate })) {
+        nextNum += 1;
+        candidate = `${prefix}${String(nextNum).padStart(4, '0')}`;
+    }
+    return candidate;
+};
+
 const registerStudent = async (req, res, next) => {
     try {
-        const { username, roll, password, grade, section, gender, class_id, ...profile } = req.body;
+        const { username, roll, password, grade, section, gender, class_id, admissionNumber, ...profile } = req.body;
         const existing = await Student.findOne({ $or: [{ roll }, { username }] });
         if (existing) {
             return res.status(409).json({ message: 'A student with this roll number or username already exists.' });
@@ -65,10 +87,14 @@ const registerStudent = async (req, res, next) => {
 
         const matchedClass = await resolveClassForStudent({ class_id, grade, section });
         const hashedPassword = await bcrypt.hash(password, 12);
+        const finalAdmissionNumber = (admissionNumber && String(admissionNumber).trim())
+            ? String(admissionNumber).trim()
+            : await generateAdmissionNumber();
 
         const newStudent = await Student.create({
             username,
             roll,
+            admissionNumber: finalAdmissionNumber,
             password: hashedPassword,
             class_id: matchedClass ? matchedClass._id : null,
             grade: matchedClass ? matchedClass.name : grade,
