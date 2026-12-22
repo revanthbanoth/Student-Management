@@ -2,9 +2,15 @@ import React, { useEffect, useState, useCallback } from 'react';
 import api from '../../api';
 import BackButton from '../BackButton';
 
+const DEFAULT_GRADES = [
+  'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5',
+  'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'
+];
+
 const Fees = () => {
   const [structures, setStructures] = useState([]);
   const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [studentFees, setStudentFees] = useState(null);
   const [structForm, setStructForm] = useState({ name: '', grade: '', amount: '', dueDate: '', description: '' });
@@ -12,10 +18,17 @@ const Fees = () => {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const loadAll = useCallback(async () => {
-    const [st, su] = await Promise.all([api.get('/fee/structure'), api.get('/student/students')]);
+    const [st, su, cl] = await Promise.all([
+      api.get('/fee/structure'),
+      api.get('/student/students'),
+      api.get('/class/classes')
+    ]);
     setStructures(st.data);
     setStudents(Array.isArray(su.data) ? su.data : su.data.students || []);
+    setClasses(Array.isArray(cl.data) ? cl.data : []);
   }, []);
+
+  const gradeOptions = [...new Set([...classes.map((c) => c.name).filter(Boolean), ...DEFAULT_GRADES])];
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
@@ -86,7 +99,12 @@ const Fees = () => {
       {/* Create Fee Structure */}
       <form onSubmit={handleCreateStructure} className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
         <input className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" placeholder="Fee Name (e.g. Tuition Term 1)" value={structForm.name} onChange={(e) => setStructForm({ ...structForm, name: e.target.value })} required />
-        <input className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" placeholder="Grade (e.g. 10)" value={structForm.grade} onChange={(e) => setStructForm({ ...structForm, grade: e.target.value })} required />
+        <select aria-label="Grade" className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" value={structForm.grade} onChange={(e) => setStructForm({ ...structForm, grade: e.target.value })} required>
+          <option value="">Select Grade</option>
+          {gradeOptions.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+        </select>
         <input type="number" min="1" className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" placeholder="Amount (INR)" value={structForm.amount} onChange={(e) => setStructForm({ ...structForm, amount: e.target.value })} required />
         <input type="date" aria-label="Due Date" className="min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" value={structForm.dueDate} onChange={(e) => setStructForm({ ...structForm, dueDate: e.target.value })} required />
         <button type="submit" className="min-h-[44px] bg-[#1E3A5F] hover:bg-[#162C49] text-white rounded-[6px] font-semibold text-sm">Add Structure</button>

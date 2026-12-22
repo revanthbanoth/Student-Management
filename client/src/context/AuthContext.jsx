@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api, { setCsrfToken, setAuthTokens, clearAuthTokens } from '../api';
+import api, { setCsrfToken, setAuthTokens, clearAuthTokens, getAccessToken, getRefreshToken } from '../api';
 
 const AuthContext = createContext(null);
 
@@ -8,6 +8,13 @@ export const AuthProvider = ({ children }) => {
     const [loading, setLoading] = useState(true);
 
     const checkSession = useCallback(async () => {
+        // Keep sessions isolated per browser tab so Admin, Teacher & Student tabs never overwrite each other.
+        if (!getAccessToken() && !getRefreshToken()) {
+            setUser(null);
+            setCsrfToken(null);
+            setLoading(false);
+            return;
+        }
         try {
             const res = await api.get('/auth/me');
             setUser(res.data.user);

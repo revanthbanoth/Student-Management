@@ -9,17 +9,19 @@ export const setCsrfToken = (token) => {
 
 export const setAuthTokens = ({ accessToken, refreshToken } = {}) => {
     if (accessToken) {
-        localStorage.setItem('accessToken', accessToken);
+        sessionStorage.setItem('accessToken', accessToken);
     }
     if (refreshToken) {
-        localStorage.setItem('refreshToken', refreshToken);
+        sessionStorage.setItem('refreshToken', refreshToken);
     }
 };
 
-export const getAccessToken = () => localStorage.getItem('accessToken');
-export const getRefreshToken = () => localStorage.getItem('refreshToken');
+export const getAccessToken = () => sessionStorage.getItem('accessToken');
+export const getRefreshToken = () => sessionStorage.getItem('refreshToken');
 
 export const clearAuthTokens = () => {
+    sessionStorage.removeItem('accessToken');
+    sessionStorage.removeItem('refreshToken');
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('role');
