@@ -22,12 +22,19 @@ const activeFilter = (extra = {}) => ({
     ...extra
 });
 
-// Matches both "10" and "Grade 10" (case-insensitive, ignoring extra whitespace)
+// Matches "10", "10th", "Grade 10", "Class 10", "10th Grade", "Std 10" (case-insensitive)
 const gradeMatchRegex = (grade) => {
     const trimmed = String(grade || '').trim();
-    const numeric = trimmed.replace(/^(grade|class)\s*/i, '').trim();
+    const numeric = trimmed
+        .replace(/^(grade|class|std|standard)\s*/i, '')
+        .replace(/(st|nd|rd|th)(\s*(grade|class|std|standard))?$/i, '')
+        .replace(/\s*(grade|class|std|standard)$/i, '')
+        .trim();
     if (numeric && /^\d+$/.test(numeric)) {
-        return new RegExp(`^\\s*(?:(?:grade|class)\\s*)?${escapeRegex(numeric)}\\s*$`, 'i');
+        return new RegExp(
+            `^\\s*(?:(?:grade|class|std|standard)\\s*)?${escapeRegex(numeric)}(?:st|nd|rd|th)?(?:\\s*(?:grade|class|std|standard))?\\s*$`,
+            'i'
+        );
     }
     return new RegExp(`^\\s*${escapeRegex(trimmed)}\\s*$`, 'i');
 };
