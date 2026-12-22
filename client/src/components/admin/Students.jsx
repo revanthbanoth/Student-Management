@@ -84,6 +84,26 @@ const Students = () => {
     }
   };
 
+  const handleDownloadSampleCsv = () => {
+    const headers = ['username', 'roll', 'grade', 'section', 'gender', 'password', 'contact', 'email', 'address'];
+    const sampleRows = [
+      ['Sample Student 1', '101', 'Grade 10', 'A', 'Male', 'Welcome@123', '9876543210', 'student1@school.edu', 'Campus Road'],
+      ['Sample Student 2', '102', 'Grade 10', 'B', 'Female', 'Welcome@123', '9876543211', 'student2@school.edu', 'Main Street']
+    ];
+    const csv = [headers, ...sampleRows]
+      .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'students_sample_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  };
+
   const handleImportFile = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -252,8 +272,58 @@ const Students = () => {
               <button type="button" aria-label="Close modal" onClick={() => { setImportOpen(false); setImportPreview(null); setImportMsg(''); }} className="text-2xl text-[var(--color-muted)] hover:text-[var(--color-text)] w-9 h-9">&times;</button>
             </div>
             <p className="text-xs text-[var(--color-muted)]">
-              Required columns: <code>username</code>, <code>roll</code>, <code>grade</code>, <code>section</code>, <code>gender</code> (Male/Female/Other). Optional: <code>password</code>, <code>contact</code>, <code>email</code>, <code>address</code>.
+              Required columns: <code>username</code>, <code>roll</code>, <code>grade</code>, <code>section</code>, <code>gender</code> (Male/Female/Other). Optional: <code>password</code> (defaults to <code>Welcome@123</code>), <code>contact</code>, <code>email</code>, <code>address</code>.
             </p>
+
+            {/* Sample format box */}
+            <div className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[var(--color-text)]">Sample Format (example rows)</span>
+                <button
+                  type="button"
+                  onClick={handleDownloadSampleCsv}
+                  className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-[6px] bg-[#1E3A5F] hover:bg-[#162C49] text-white text-xs font-semibold"
+                >
+                  <BsDownload aria-hidden="true" /> Download Sample CSV
+                </button>
+              </div>
+              <div className="overflow-x-auto border border-[var(--color-border)] rounded-[4px] bg-[var(--color-surface)]">
+                <table className="min-w-full text-left text-[11px] whitespace-nowrap">
+                  <thead className="bg-[var(--color-paper)] text-[var(--color-muted)] border-b border-[var(--color-border)]">
+                    <tr>
+                      <th className="px-2.5 py-1.5 font-semibold">username *</th>
+                      <th className="px-2.5 py-1.5 font-semibold">roll *</th>
+                      <th className="px-2.5 py-1.5 font-semibold">grade *</th>
+                      <th className="px-2.5 py-1.5 font-semibold">section *</th>
+                      <th className="px-2.5 py-1.5 font-semibold">gender *</th>
+                      <th className="px-2.5 py-1.5 font-semibold">password</th>
+                      <th className="px-2.5 py-1.5 font-semibold">contact</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--color-border)] text-[var(--color-text)]">
+                    <tr>
+                      <td className="px-2.5 py-1.5">Sample Student 1</td>
+                      <td className="px-2.5 py-1.5 font-mono">101</td>
+                      <td className="px-2.5 py-1.5">Grade 10</td>
+                      <td className="px-2.5 py-1.5">A</td>
+                      <td className="px-2.5 py-1.5">Male</td>
+                      <td className="px-2.5 py-1.5 font-mono">Welcome@123</td>
+                      <td className="px-2.5 py-1.5 tabular-nums">9876543210</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5">Sample Student 2</td>
+                      <td className="px-2.5 py-1.5 font-mono">102</td>
+                      <td className="px-2.5 py-1.5">Grade 10</td>
+                      <td className="px-2.5 py-1.5">B</td>
+                      <td className="px-2.5 py-1.5">Female</td>
+                      <td className="px-2.5 py-1.5 font-mono">Welcome@123</td>
+                      <td className="px-2.5 py-1.5 tabular-nums">9876543211</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             <input type="file" accept=".csv,.xlsx,.xls" onChange={handleImportFile} className="w-full bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-2 text-sm text-[var(--color-text)]" />
             {importMsg && <p className="text-sm text-[#1E3A5F] dark:text-[#93C5FD]">{importMsg}</p>}
             {importPreview && (
