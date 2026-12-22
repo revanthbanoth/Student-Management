@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { BsPlus, BsPencilSquare, BsTrash, BsKeyFill, BsUpload, BsDownload } from 'react-icons/bs';
-import BackButton from '../BackButton';
+import { BsPlus, BsPencilSquare, BsTrash, BsKeyFill, BsUpload, BsDownload, BsThreeDotsVertical } from 'react-icons/bs';
+import ConfirmDialog from '../ui/ConfirmDialog';
 import api from '../../api';
 
 const Students = () => {
@@ -21,6 +21,8 @@ const Students = () => {
   const [importMsg, setImportMsg] = useState('');
 
   const [resetModal, setResetModal] = useState({ open: false, student: null, newPassword: '' });
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, student: null });
+  const [openMenuId, setOpenMenuId] = useState(null);
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const fetchStudents = useCallback(async () => {
@@ -51,14 +53,16 @@ const Students = () => {
     fetchStudents();
   }, [fetchStudents]);
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Archive this student?')) return;
+  const confirmDeleteStudent = async () => {
+    const target = deleteDialog.student;
+    if (!target) return;
+    setDeleteDialog({ open: false, student: null });
     try {
-      await api.delete(`/student/student/${id}`);
-      setFeedback({ type: 'success', text: 'Student archived.' });
+      await api.delete(`/student/student/${target._id}`);
+      setFeedback({ type: 'success', text: `Deleted ${target.username}.` });
       fetchStudents();
     } catch (err) {
-      setFeedback({ type: 'error', text: err.response?.data?.message || 'Error archiving student.' });
+      setFeedback({ type: 'error', text: err.response?.data?.message || 'Error deleting student.' });
     }
   };
 
@@ -151,12 +155,9 @@ const Students = () => {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-4 pb-4 border-b border-[var(--color-border)]">
-        <div className="flex items-center gap-3">
-          <BackButton to="/dashboard" />
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--color-text)]">Students Directory</h1>
-            <p className="text-xs text-[var(--color-muted)] tabular-nums">{total} active student(s)</p>
-          </div>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-[var(--color-text)]">Students Directory</h1>
+          <p className="text-xs text-[var(--color-muted)] tabular-nums">{total} active student(s)</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setImportOpen(true)} className="inline-flex items-center gap-2 min-h-[40px] bg-[var(--color-surface)] border border-[var(--color-border)] hover:bg-[var(--color-paper)] text-[var(--color-text)] px-3.5 rounded-[6px] text-sm font-medium">
@@ -210,8 +211,8 @@ const Students = () => {
         </select>
       </div>
 
-      {/* Table */}
-      <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] overflow-x-auto">
+      {/* Desktop & Tablet Table */}
+      <div className="hidden md:block bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] overflow-x-auto">
         <table className="min-w-full text-left text-sm">
           <thead className="bg-[var(--color-paper)] text-[var(--color-muted)] uppercase text-xs border-b border-[var(--color-border)]">
             <tr>
@@ -241,10 +242,33 @@ const Students = () => {
                     </span>
                   </td>
                   <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <Link to={`/dashboard/edit-student/${s._id}`} className="text-[#1E3A5F] dark:text-[#93C5FD] hover:opacity-75 p-1" title="Edit" aria-label={`Edit ${s.username}`}><BsPencilSquare size={17} /></Link>
-                      <button type="button" onClick={() => setResetModal({ open: true, student: s, newPassword: '' })} className="text-[#C98A1B] hover:opacity-75 p-1" title="Reset Password" aria-label={`Reset password for ${s.username}`}><BsKeyFill size={17} /></button>
-                      <button type="button" onClick={() => handleDelete(s._id)} className="text-[#A4432F] dark:text-[#FCA5A5] hover:opacity-75 p-1" title="Archive" aria-label={`Archive ${s.username}`}><BsTrash size={17} /></button>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/dashboard/edit-student/${s._id}`}
+                        className="text-[#1E3A5F] dark:text-[#93C5FD] hover:bg-[var(--color-paper)] p-1.5 rounded-[5px]"
+                        title="Edit"
+                        aria-label={`Edit ${s.username}`}
+                      >
+                        <BsPencilSquare size={17} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setResetModal({ open: true, student: s, newPassword: '' })}
+                        className="text-[#D98A16] hover:bg-[var(--color-paper)] p-1.5 rounded-[5px]"
+                        title="Reset password"
+                        aria-label={`Reset password for ${s.username}`}
+                      >
+                        <BsKeyFill size={17} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteDialog({ open: true, student: s })}
+                        className="text-[#A4432F] dark:text-[#FCA5A5] hover:bg-[#FEF2F2] dark:hover:bg-[#3A1E1E] p-1.5 rounded-[5px]"
+                        title="Delete"
+                        aria-label={`Delete ${s.username}`}
+                      >
+                        <BsTrash size={17} aria-hidden="true" />
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -253,6 +277,98 @@ const Students = () => {
           </tbody>
         </table>
       </div>
+
+      {/* Mobile Cards with compact action menu */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <p className="p-6 text-center text-sm text-[var(--color-muted)] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px]">
+            Loading students...
+          </p>
+        ) : students.length === 0 ? (
+          <p className="p-6 text-center text-sm text-[var(--color-muted)] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px]">
+            No students match your filters.
+          </p>
+        ) : (
+          students.map((s) => {
+            const isMenuOpen = openMenuId === s._id;
+            return (
+              <div
+                key={s._id}
+                className="relative bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-4 space-y-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-base text-[var(--color-text)] truncate">{s.username}</p>
+                    <p className="text-xs text-[var(--color-muted)] tabular-nums mt-0.5">
+                      Roll <span className="font-mono">{s.roll}</span> · {s.grade} - {s.section || '-'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="px-2 py-0.5 rounded-[4px] text-[11px] font-semibold bg-[#ECFDF5] dark:bg-[#132E24] text-[#15803D] dark:text-[#6EE7B7]">
+                      {s.status || 'Active'}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Actions for ${s.username}`}
+                      aria-expanded={isMenuOpen}
+                      onClick={() => setOpenMenuId(isMenuOpen ? null : s._id)}
+                      className="w-10 h-10 rounded-[6px] flex items-center justify-center text-[var(--color-text)] hover:bg-[var(--color-paper)]"
+                    >
+                      <BsThreeDotsVertical size={17} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                {isMenuOpen && (
+                  <div className="flex flex-wrap gap-2 pt-2 border-t border-[var(--color-border)]">
+                    <Link
+                      to={`/dashboard/edit-student/${s._id}`}
+                      onClick={() => setOpenMenuId(null)}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)] text-xs font-semibold text-[#1E3A5F] dark:text-[#93C5FD]"
+                    >
+                      <BsPencilSquare aria-hidden="true" /> Edit
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        setResetModal({ open: true, student: s, newPassword: '' });
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)] text-xs font-semibold text-[#D98A16]"
+                    >
+                      <BsKeyFill aria-hidden="true" /> Reset password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenMenuId(null);
+                        setDeleteDialog({ open: true, student: s });
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-[6px] bg-[#FEF2F2] dark:bg-[#3A1E1E] border border-[#FECACA] dark:border-[#7F1D1D] text-xs font-semibold text-[#A4432F] dark:text-[#FCA5A5]"
+                    >
+                      <BsTrash aria-hidden="true" /> Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={deleteDialog.open}
+        title="Delete Student"
+        message={
+          deleteDialog.student
+            ? `Delete ${deleteDialog.student.username}? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete"
+        onConfirm={confirmDeleteStudent}
+        onCancel={() => setDeleteDialog({ open: false, student: null })}
+      />
 
       {/* Pagination */}
       <div className="flex justify-between items-center text-sm text-[var(--color-muted)]">
