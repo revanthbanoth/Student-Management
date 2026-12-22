@@ -1,7 +1,10 @@
 const { verifyAccessToken } = require('../utils/tokens');
 
 const requireAuth = (req, res, next) => {
-    const token = req.cookies?.accessToken;
+    const authHeader = req.get('Authorization') || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null;
+    const token = bearerToken || req.cookies?.accessToken;
+
     if (!token) {
         return res.status(401).json({ message: 'Authentication required.' });
     }

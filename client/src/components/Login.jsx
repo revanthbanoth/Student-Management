@@ -46,7 +46,7 @@ const ROLE_META = {
   }
 };
 
-const ROLE_KEYS = ['student', 'teacher', 'admin'];
+const PUBLIC_ROLE_KEYS = ['student', 'teacher'];
 
 const Login = () => {
   const { role = 'student' } = useParams();
@@ -94,38 +94,40 @@ const Login = () => {
       backTo="/"
       backLabel="Back to home"
     >
-      {/* Role tabs */}
-      <div
-        className="grid grid-cols-3 gap-1.5 p-1 mb-7 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)]"
-        role="tablist"
-        aria-label="Choose account type"
-      >
-        {ROLE_KEYS.map((key) => {
-          const item = ROLE_META[key];
-          const isActive = key === activeRole;
-          const Icon = item.Icon;
-          return (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => {
-                setError('');
-                navigate(`/login/${key}`, { replace: true });
-              }}
-              className={`min-h-[44px] px-2 rounded-[5px] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
-                isActive
-                  ? 'bg-[#1E3A5F] text-white'
-                  : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
-              }`}
-            >
-              <Icon aria-hidden="true" className="hidden sm:inline shrink-0" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      {/* Role tabs (only shown for public Student & Teacher portals — Admin URL stays private) */}
+      {activeRole !== 'admin' && (
+        <div
+          className="grid grid-cols-2 gap-1.5 p-1 mb-7 rounded-[6px] bg-[var(--color-paper)] border border-[var(--color-border)]"
+          role="tablist"
+          aria-label="Choose account type"
+        >
+          {PUBLIC_ROLE_KEYS.map((key) => {
+            const item = ROLE_META[key];
+            const isActive = key === activeRole;
+            const Icon = item.Icon;
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setError('');
+                  navigate(`/login/${key}`, { replace: true });
+                }}
+                className={`min-h-[44px] px-2 rounded-[5px] text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  isActive
+                    ? 'bg-[#1E3A5F] text-white'
+                    : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                <Icon aria-hidden="true" className="hidden sm:inline shrink-0" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* Heading */}
       <div className="mb-6">

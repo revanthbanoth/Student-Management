@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BsMortarboard, BsPersonWorkspace, BsShield, BsArrowRight, BsArrowLeft
+  BsMortarboard, BsPersonWorkspace, BsArrowRight, BsArrowLeft
 } from 'react-icons/bs';
 import AuthLayout from './editorial/AuthLayout';
 import campusImg from '../assets/school/campus.jpg';
@@ -18,12 +18,6 @@ const PORTAL_OPTIONS = [
     title: 'Teacher Portal',
     description: 'Assigned classes, daily attendance, marks entry, homework, and notices.',
     Icon: BsPersonWorkspace
-  },
-  {
-    to: '/login/admin',
-    title: 'Admin Office',
-    description: 'Admissions, staff records, classes, exams, fees, and school settings.',
-    Icon: BsShield
   }
 ];
 

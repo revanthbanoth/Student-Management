@@ -46,7 +46,7 @@ const login = async (req, res, next) => {
             mustChangePassword: Boolean(account.mustChangePassword)
         };
 
-        const { csrfToken } = setAuthCookies(res, user);
+        const { accessToken, refreshToken, csrfToken } = setAuthCookies(res, user);
         await logAudit({ user }, { action: 'LOGIN', entityType: role, entityId: user.id });
 
         return res.status(200).json({
@@ -55,6 +55,8 @@ const login = async (req, res, next) => {
             role: user.role,
             username: user.username,
             mustChangePassword: user.mustChangePassword,
+            accessToken,
+            refreshToken,
             csrfToken
         });
     } catch (err) {
@@ -63,13 +65,13 @@ const login = async (req, res, next) => {
 };
 
 const refresh = (req, res) => {
-    const token = req.cookies?.refreshToken;
+    const token = req.cookies?.refreshToken || req.body?.refreshToken;
     if (!token) return res.status(401).json({ message: 'Refresh token missing.' });
     try {
         const decoded = verifyRefreshToken(token);
         const user = { id: decoded.id, role: decoded.role, username: decoded.username };
-        const { csrfToken } = setAuthCookies(res, user);
-        return res.status(200).json({ refreshed: true, user, csrfToken });
+        const { accessToken, refreshToken, csrfToken } = setAuthCookies(res, user);
+        return res.status(200).json({ refreshed: true, user, accessToken, refreshToken, csrfToken });
     } catch {
         clearAuthCookies(res);
         return res.status(401).json({ message: 'Session expired. Please log in again.' });

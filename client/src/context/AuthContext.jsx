@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
-import api, { setCsrfToken } from '../api';
+import api, { setCsrfToken, setAuthTokens, clearAuthTokens } from '../api';
 
 const AuthContext = createContext(null);
 
@@ -17,6 +17,7 @@ export const AuthProvider = ({ children }) => {
         } catch {
             setUser(null);
             setCsrfToken(null);
+            clearAuthTokens();
         } finally {
             setLoading(false);
         }
@@ -28,13 +29,18 @@ export const AuthProvider = ({ children }) => {
 
     const login = async (username, password, role) => {
         const res = await api.post('/auth/login', { username, password, role });
+        setAuthTokens({
+            accessToken: res.data.accessToken,
+            refreshToken: res.data.refreshToken
+        });
         if (res.data.csrfToken) {
             setCsrfToken(res.data.csrfToken);
         }
         const loggedInUser = {
             id: res.data.id,
             role: res.data.role,
-            username: res.data.username
+            username: res.data.username,
+            mustChangePassword: Boolean(res.data.mustChangePassword)
         };
         setUser(loggedInUser);
         return loggedInUser;
@@ -48,8 +54,7 @@ export const AuthProvider = ({ children }) => {
         } finally {
             setUser(null);
             setCsrfToken(null);
-            localStorage.removeItem('role');
-            localStorage.removeItem('userId');
+            clearAuthTokens();
         }
     };
 

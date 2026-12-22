@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   BsTelephone, BsEnvelope, BsList, BsX, BsPause, BsPlay,
   BsArrowRight, BsSun, BsMoon, BsGeoAlt, BsClock,
-  BsMortarboard, BsPersonWorkspace, BsShield, BsBuilding, BsImage
+  BsMortarboard, BsPersonWorkspace, BsBuilding, BsImage
 } from 'react-icons/bs';
 import { schoolContent } from '../content/schoolContent';
 import { useTheme } from '../context/ThemeContext';
@@ -297,13 +297,12 @@ const Home = () => {
         </div>
       </section>
 
-      {/* 5. Quick links for Students, Teachers and Admin */}
+      {/* 5. Quick links for Students and Teachers (Admin login is kept private) */}
       <section className="max-w-7xl mx-auto px-4 md:px-8 py-12 md:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto">
           {[
             { to: '/login/student', title: 'Students', desc: 'Attendance, timetable, homework, results, hall tickets, and fee receipts.', icon: BsMortarboard, accent: '#1E3A5F' },
-            { to: '/login/teacher', title: 'Teachers', desc: 'Daily classes, period attendance, marks entry, homework, and notices.', icon: BsPersonWorkspace, accent: '#C98A1B' },
-            { to: '/login/admin', title: 'Office / Admin', desc: 'Admissions, staff, classes, exams, fees, and school announcements.', icon: BsShield, accent: '#A4432F' }
+            { to: '/login/teacher', title: 'Teachers', desc: 'Daily classes, period attendance, marks entry, homework, and notices.', icon: BsPersonWorkspace, accent: '#C98A1B' }
           ].map(({ to, title, desc, icon: Icon, accent }) => (
             <Link
               key={to}

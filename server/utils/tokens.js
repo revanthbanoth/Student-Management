@@ -60,7 +60,7 @@ const setAuthCookies = (res, user) => {
         maxAge: 7 * 24 * 60 * 60 * 1000
     });
 
-    return { accessToken, csrfToken };
+    return { accessToken, refreshToken, csrfToken };
 };
 
 const clearAuthCookies = (res) => {

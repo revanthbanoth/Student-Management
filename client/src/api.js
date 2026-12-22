@@ -7,6 +7,25 @@ export const setCsrfToken = (token) => {
     memoryCsrfToken = token || null;
 };
 
+export const setAuthTokens = ({ accessToken, refreshToken } = {}) => {
+    if (accessToken) {
+        localStorage.setItem('accessToken', accessToken);
+    }
+    if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken);
+    }
+};
+
+export const getAccessToken = () => localStorage.getItem('accessToken');
+export const getRefreshToken = () => localStorage.getItem('refreshToken');
+
+export const clearAuthTokens = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('role');
+    localStorage.removeItem('userId');
+};
+
 const getCookieValue = (name) => {
     const match = document.cookie
         .split('; ')
@@ -44,6 +63,11 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
+    const accessToken = getAccessToken();
+    if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`;
+    }
+
     const method = (config.method || 'get').toUpperCase();
     if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
         const csrfToken = memoryCsrfToken || getCookieValue('csrfToken');
@@ -51,6 +75,7 @@ api.interceptors.request.use((config) => {
             config.headers['X-CSRF-Token'] = csrfToken;
         }
     }
+
     config._wakeTimer = setTimeout(() => {
         config._markedSlow = true;
         pendingSlowCount++;
@@ -76,11 +101,21 @@ api.interceptors.response.use(
             url.includes('/auth/refresh') ||
             url.includes('/auth/logout');
 
-        if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
+        if (error.response?.status === 401 && !originalRequest?._retry && !isAuthEndpoint) {
             originalRequest._retry = true;
             try {
                 if (!refreshPromise) {
-                    refreshPromise = api.post('/auth/refresh').then((res) => {
+                    const storedRefresh = getRefreshToken();
+                    refreshPromise = api.post(
+                        '/auth/refresh',
+                        storedRefresh ? { refreshToken: storedRefresh } : {}
+                    ).then((res) => {
+                        if (res.data?.accessToken || res.data?.refreshToken) {
+                            setAuthTokens({
+                                accessToken: res.data.accessToken,
+                                refreshToken: res.data.refreshToken
+                            });
+                        }
                         if (res.data?.csrfToken) {
                             setCsrfToken(res.data.csrfToken);
                         }
@@ -90,8 +125,13 @@ api.interceptors.response.use(
                     });
                 }
                 await refreshPromise;
+                const newAccess = getAccessToken();
+                if (newAccess) {
+                    originalRequest.headers.Authorization = `Bearer ${newAccess}`;
+                }
                 return api(originalRequest);
             } catch (refreshError) {
+                clearAuthTokens();
                 setCsrfToken(null);
                 return Promise.reject(refreshError);
             }

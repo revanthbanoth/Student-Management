@@ -16,6 +16,12 @@ const csrfProtection = (req, res, next) => {
         return next();
     }
 
+    // Explicit Authorization Bearer headers are never auto-sent cross-site by browsers
+    const authHeader = req.get('Authorization') || '';
+    if (authHeader.startsWith('Bearer ')) {
+        return next();
+    }
+
     // Only enforce CSRF when request relies on auth cookies
     if (!req.cookies?.accessToken && !req.cookies?.refreshToken) {
         return next();
