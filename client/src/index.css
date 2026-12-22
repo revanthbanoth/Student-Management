@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/bricolage-grotesque";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
   --font-sans: "Bricolage Grotesque Variable", "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
   --color-navy: #1E3A5F;
