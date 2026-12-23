@@ -230,8 +230,8 @@ const StudentDashboard = () => {
           </div>
         )}
 
-        {/* Tabs */}
-        <div className="hidden md:flex flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-3" role="tablist" aria-label="Student portal sections">
+        {/* Tabs (scrollable on mobile so Leaves & all tabs are reachable on every screen) */}
+        <div className="flex overflow-x-auto flex-nowrap md:flex-wrap gap-1.5 border-b border-[var(--color-border)] pb-3" role="tablist" aria-label="Student portal sections">
           {TABS.map((tab) => (
             <button
               type="button"
@@ -239,7 +239,7 @@ const StudentDashboard = () => {
               role="tab"
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-h-[40px] px-4 rounded-[6px] text-sm font-semibold transition-colors ${
+              className={`shrink-0 whitespace-nowrap min-h-[40px] px-4 rounded-[6px] text-sm font-semibold transition-colors ${
                 activeTab === tab.id
                   ? 'bg-[#1E3A5F] text-white'
                   : 'bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -295,13 +295,22 @@ const StudentDashboard = () => {
                     </p>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('attendance')}
-                  className="mt-auto text-left text-xs font-semibold text-[#1E3A5F] dark:text-[#93C5FD] hover:underline pt-1"
-                >
-                  View all attendance →
-                </button>
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('attendance')}
+                    className="text-left text-xs font-semibold text-[#1E3A5F] dark:text-[#93C5FD] hover:underline"
+                  >
+                    View all attendance →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('leaves')}
+                    className="text-xs font-semibold px-2.5 py-1.5 rounded-[5px] bg-[var(--color-paper)] border border-[var(--color-border)] text-[var(--color-text)] hover:border-[#1E3A5F]"
+                  >
+                    Request Leave
+                  </button>
+                </div>
               </div>
 
               {/* Results & Report Card */}
