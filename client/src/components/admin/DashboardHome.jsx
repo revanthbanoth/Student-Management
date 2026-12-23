@@ -44,6 +44,10 @@ const readCachedStats = () => {
 const DashboardHome = () => {
   const { theme } = useTheme();
   const [stats, setStats] = useState(readCachedStats);
+  const [hasLoadedStats, setHasLoadedStats] = useState(() => {
+    try { return Boolean(sessionStorage.getItem('dashboardStatsCache')); } catch { return false; }
+  });
+  const [statsError, setStatsError] = useState('');
 
   const [recipient, setRecipient] = useState('all-teachers');
   const [teachers, setTeachers] = useState([]);
@@ -54,13 +58,22 @@ const DashboardHome = () => {
   const [noticeFeedback, setNoticeFeedback] = useState({ type: '', text: '' });
   const [sending, setSending] = useState(false);
 
-  useEffect(() => {
+  const loadStats = () => {
+    setStatsError('');
     api.get('/dashboard/stats')
       .then((res) => {
         setStats(res.data);
+        setHasLoadedStats(true);
         try { sessionStorage.setItem('dashboardStatsCache', JSON.stringify(res.data)); } catch { /* ignore */ }
       })
-      .catch((err) => console.error('Error fetching stats:', err));
+      .catch((err) => {
+        console.error('Error fetching stats:', err);
+        setStatsError(err.response?.data?.message || 'Unable to load dashboard counts.');
+      });
+  };
+
+  useEffect(() => {
+    loadStats();
 
     api.get('/teacher/teachers')
       .then((res) => setTeachers(Array.isArray(res.data) ? res.data : res.data.teachers || []))
@@ -161,8 +174,22 @@ const DashboardHome = () => {
         </div>
       </div>
 
+      {/* Error banner with retry */}
+      {statsError && (
+        <div role="alert" className="bg-[#FEF2F2] dark:bg-[#3A1E1E] border border-[#FECACA] dark:border-[#7F1D1D] text-[#991B1B] dark:text-[#FCA5A5] rounded-[8px] p-3.5 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>{statsError}</span>
+          <button
+            type="button"
+            onClick={loadStats}
+            className="min-h-[36px] px-3.5 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold hover:bg-[#162C49]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Setup checklist (shown until core school data exists) */}
-      {needsSetup && (
+      {hasLoadedStats && needsSetup && (
         <section
           aria-label="School setup checklist"
           className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5"
@@ -214,7 +241,7 @@ const DashboardHome = () => {
               <Icon className="text-[#1E3A5F] dark:text-[#93C5FD]" size={18} aria-hidden="true" />
             </div>
             <p className="text-2xl sm:text-3xl font-bold tabular-nums text-[var(--color-text)]">
-              {value}
+              {hasLoadedStats ? value : <span className="inline-block h-7 w-12 rounded bg-[var(--color-paper)] animate-pulse" aria-label="Loading" />}
             </p>
           </Link>
         ))}

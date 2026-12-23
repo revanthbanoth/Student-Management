@@ -5,6 +5,10 @@ const { schoolSettingsSchema } = require('../validators/schemas');
 const settingsController = require('../controllers/settingsController');
 
 const router = express.Router();
+
+// Public non-sensitive school branding & aggregate counts (zero PII)
+router.get('/public', settingsController.getPublicSummary);
+
 router.use(requireAuth);
 
 router.get('/', requireRole('admin', 'teacher', 'student'), settingsController.getSettings);

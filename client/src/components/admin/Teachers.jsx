@@ -9,10 +9,14 @@ const Teachers = () => {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [resetModal, setResetModal] = useState({ open: false, teacher: null, newPassword: '' });
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const fetchTeachers = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const params = { page, limit: 15 };
       if (search.trim()) params.search = search.trim();
@@ -20,7 +24,9 @@ const Teachers = () => {
       setTeachers(res.data.teachers || []);
       setTotalPages(res.data.totalPages || 1);
     } catch (err) {
-      console.error(err);
+      setLoadError(err.response?.data?.message || 'Unable to load teachers.');
+    } finally {
+      setLoading(false);
     }
   }, [page, search]);
 
@@ -112,9 +118,18 @@ const Teachers = () => {
                 </td>
               </tr>
             ))}
-            {teachers.length === 0 && (
+            {loading ? (
+              <tr><td colSpan="5" className="p-8 text-center text-[var(--color-muted)]">Loading teachers...</td></tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan="5" className="p-8 text-center text-[#A4432F] dark:text-[#FCA5A5]">
+                  <p className="mb-3">{loadError}</p>
+                  <button type="button" onClick={fetchTeachers} className="min-h-[38px] px-4 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold">Retry</button>
+                </td>
+              </tr>
+            ) : teachers.length === 0 ? (
               <tr><td colSpan="5" className="p-8 text-center text-[var(--color-muted)]">No teachers found.</td></tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>

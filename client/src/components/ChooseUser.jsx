@@ -38,7 +38,7 @@ const ChooseUser = () => {
           Sign in to your account
         </h1>
         <p className="mt-1.5 text-sm text-[var(--color-muted)] leading-relaxed">
-          Select whether you are signing in as a student, teacher, or school administrator.
+          Select whether you are signing in as a student or a teacher.
         </p>
       </div>
 

@@ -19,6 +19,7 @@ const Students = () => {
   const [importOpen, setImportOpen] = useState(false);
   const [importPreview, setImportPreview] = useState(null);
   const [importMsg, setImportMsg] = useState('');
+  const [issuedCredentials, setIssuedCredentials] = useState([]);
 
   const [resetModal, setResetModal] = useState({ open: false, student: null, newPassword: '' });
   const [deleteDialog, setDeleteDialog] = useState({ open: false, student: null });
@@ -91,8 +92,8 @@ const Students = () => {
   const handleDownloadSampleCsv = () => {
     const headers = ['username', 'roll', 'grade', 'section', 'gender', 'password', 'contact', 'email', 'address'];
     const sampleRows = [
-      ['Sample Student 1', '101', 'Grade 10', 'A', 'Male', 'Welcome@123', '9876543210', 'student1@school.edu', 'Campus Road'],
-      ['Sample Student 2', '102', 'Grade 10', 'B', 'Female', 'Welcome@123', '9876543211', 'student2@school.edu', 'Main Street']
+      ['Sample Student 1', '101', 'Grade 10', 'A', 'Male', '', '9876543210', 'student1@school.edu', 'Campus Road'],
+      ['Sample Student 2', '102', 'Grade 10', 'B', 'Female', '', '9876543211', 'student2@school.edu', 'Main Street']
     ];
     const csv = [headers, ...sampleRows]
       .map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
@@ -129,6 +130,7 @@ const Students = () => {
     try {
       const res = await api.post('/student/import/commit', { rows: importPreview.validRows });
       setImportMsg(`Imported ${res.data.imported} student(s). Skipped: ${res.data.skipped.length}.`);
+      setIssuedCredentials(res.data.issuedCredentials || []);
       setImportPreview(null);
       fetchStudents();
     } catch (err) {
@@ -149,8 +151,15 @@ const Students = () => {
     }
   };
 
-  const uniqueGrades = [...new Set(classes.map((c) => c.name))].sort();
-  const uniqueSections = [...new Set(classes.filter((c) => !grade || c.name === grade).map((c) => c.section))].sort();
+  const uniqueGrades = [...new Set([
+    ...classes.map((c) => c.name).filter(Boolean),
+    ...students.map((s) => s.grade).filter(Boolean)
+  ])].sort();
+  const uniqueSections = [...new Set([
+    ...classes.filter((c) => !grade || c.name === grade).map((c) => c.section).filter(Boolean),
+    ...students.filter((s) => !grade || s.grade === grade).map((s) => s.section).filter(Boolean),
+    'A', 'B', 'C', 'D'
+  ])].sort();
 
   return (
     <div className="space-y-6">
@@ -388,7 +397,7 @@ const Students = () => {
               <button type="button" aria-label="Close modal" onClick={() => { setImportOpen(false); setImportPreview(null); setImportMsg(''); }} className="text-2xl text-[var(--color-muted)] hover:text-[var(--color-text)] w-9 h-9">&times;</button>
             </div>
             <p className="text-xs text-[var(--color-muted)]">
-              Required columns: <code>username</code>, <code>roll</code>, <code>grade</code>, <code>section</code>, <code>gender</code> (Male/Female/Other). Optional: <code>password</code> (defaults to <code>Welcome@123</code>), <code>contact</code>, <code>email</code>, <code>address</code>.
+              Required columns: <code>username</code>, <code>roll</code>, <code>grade</code>, <code>section</code>, <code>gender</code> (Male/Female/Other). Optional: <code>password</code> (leave blank to auto-generate a unique temporary password required to be changed on first login), <code>contact</code>, <code>email</code>, <code>address</code>.
             </p>
 
             {/* Sample format box */}
@@ -423,7 +432,7 @@ const Students = () => {
                       <td className="px-2.5 py-1.5">Grade 10</td>
                       <td className="px-2.5 py-1.5">A</td>
                       <td className="px-2.5 py-1.5">Male</td>
-                      <td className="px-2.5 py-1.5 font-mono">Welcome@123</td>
+                      <td className="px-2.5 py-1.5 font-mono text-[var(--color-muted)]">(auto)</td>
                       <td className="px-2.5 py-1.5 tabular-nums">9876543210</td>
                     </tr>
                     <tr>
@@ -432,7 +441,7 @@ const Students = () => {
                       <td className="px-2.5 py-1.5">Grade 10</td>
                       <td className="px-2.5 py-1.5">B</td>
                       <td className="px-2.5 py-1.5">Female</td>
-                      <td className="px-2.5 py-1.5 font-mono">Welcome@123</td>
+                      <td className="px-2.5 py-1.5 font-mono text-[var(--color-muted)]">(auto)</td>
                       <td className="px-2.5 py-1.5 tabular-nums">9876543211</td>
                     </tr>
                   </tbody>
@@ -442,6 +451,18 @@ const Students = () => {
 
             <input type="file" accept=".csv,.xlsx,.xls" onChange={handleImportFile} className="w-full bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-2 text-sm text-[var(--color-text)]" />
             {importMsg && <p className="text-sm text-[#1E3A5F] dark:text-[#93C5FD]">{importMsg}</p>}
+            {issuedCredentials.length > 0 && (
+              <div className="bg-[#FFFBEB] dark:bg-[#3A2E14] border border-[#FCD34D] dark:border-[#92400E] rounded-[6px] p-3 space-y-2 text-xs">
+                <p className="font-semibold text-[#92400E] dark:text-[#FCD34D]">
+                  One-time temporary credentials (save now — not stored in plaintext):
+                </p>
+                <div className="max-h-32 overflow-y-auto space-y-1 font-mono text-[var(--color-text)]">
+                  {issuedCredentials.map((cred) => (
+                    <div key={cred.roll}>{cred.username} (Roll {cred.roll}): <strong>{cred.temporaryPassword}</strong></div>
+                  ))}
+                </div>
+              </div>
+            )}
             {importPreview && (
               <div className="space-y-3">
                 <p className="text-sm text-[var(--color-text)] tabular-nums">

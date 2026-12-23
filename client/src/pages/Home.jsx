@@ -56,16 +56,32 @@ const Home = () => {
   const [activeAcademic, setActiveAcademic] = useState(schoolContent.academics[0].id);
   const [galleryFilter, setGalleryFilter] = useState('all');
   const [lightboxItem, setLightboxItem] = useState(null);
+  const [publicInfo, setPublicInfo] = useState(null);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 32);
     window.addEventListener('scroll', onScroll, { passive: true });
-    // Quietly wake the free-tier backend while the visitor reads the home page
+    // Fetch public non-sensitive school branding & live aggregate counts (also wakes free-tier backend)
     if (API_URL) {
-      fetch(`${API_URL}/health`, { method: 'GET', mode: 'cors' }).catch(() => {});
+      fetch(`${API_URL}/settings/public`, { method: 'GET', mode: 'cors' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data) setPublicInfo(data);
+        })
+        .catch(() => {});
     }
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  const displayName = publicInfo?.schoolName || schoolContent.name;
+  const displayYear = publicInfo?.academicYear || schoolContent.academicYear;
+  const liveNumbers = publicInfo?.counts
+    ? [
+        { value: publicInfo.counts.students || 0, suffix: '', label: 'Active Students' },
+        { value: publicInfo.counts.teachers || 0, suffix: '', label: 'Teachers & Staff' },
+        { value: publicInfo.counts.classes || 0, suffix: '', label: 'Classes & Sections' }
+      ].filter((item) => item.value > 0)
+    : [];
 
   const currentAcademic = schoolContent.academics.find((a) => a.id === activeAcademic) || schoolContent.academics[0];
   const filteredGallery =
@@ -113,8 +129,8 @@ const Home = () => {
               <BsBuilding aria-hidden="true" className="text-lg" />
             </div>
             <div className="truncate">
-              <span className="block font-bold text-sm md:text-base leading-tight truncate">{schoolContent.name}</span>
-              <span className="block text-xs text-[var(--color-muted)]">{schoolContent.academicYear}</span>
+              <span className="block font-bold text-sm md:text-base leading-tight truncate">{displayName}</span>
+              <span className="block text-xs text-[var(--color-muted)]">{displayYear}</span>
             </div>
           </a>
 
@@ -355,19 +371,21 @@ const Home = () => {
         </motion.div>
       </section>
 
-      {/* 7. Numbers */}
-      <section className="max-w-7xl mx-auto px-4 md:px-8 py-12 md:py-16">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 border-b border-[var(--color-border)] pb-12">
-          {schoolContent.numbers.map((item) => (
-            <div key={item.label} className="space-y-1">
-              <p className="text-4xl md:text-5xl font-bold text-[#1E3A5F] dark:text-[#93C5FD]">
-                <CountUp value={item.value} suffix={item.suffix} />
-              </p>
-              <p className="text-sm text-[var(--color-muted)]">{item.label}</p>
-            </div>
-          ))}
-        </div>
-      </section>
+      {/* 7. Numbers (shown only when real live counts exist) */}
+      {liveNumbers.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 md:px-8 py-12 md:py-16">
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-6 border-b border-[var(--color-border)] pb-12">
+            {liveNumbers.map((item) => (
+              <div key={item.label} className="space-y-1">
+                <p className="text-4xl md:text-5xl font-bold text-[#1E3A5F] dark:text-[#93C5FD]">
+                  <CountUp value={item.value} suffix={item.suffix} />
+                </p>
+                <p className="text-sm text-[var(--color-muted)]">{item.label}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* 8. Academics Tabs */}
       <section id="academics" className="max-w-7xl mx-auto px-4 md:px-8 py-8 md:py-14">

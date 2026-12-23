@@ -7,6 +7,7 @@ const Student = require('../models/Student');
 const Notification = require('../models/Notification');
 const SchoolSettings = require('../models/SchoolSettings');
 const { activeFilter, gradeMatchRegex } = require('../services/accessService');
+const { formatGradeLabel } = require('../utils/gradeUtils');
 const { logAudit } = require('../services/auditService');
 
 const listStructures = async (req, res, next) => {
@@ -22,8 +23,24 @@ const listStructures = async (req, res, next) => {
 
 const createStructure = async (req, res, next) => {
     try {
+        const canonicalGrade = formatGradeLabel(req.body.grade);
+        const nameRegex = new RegExp(`^\\s*${String(req.body.name || '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i');
+
+        // Prevent duplicate fee structure for same name + canonical grade + academic year
+        const duplicate = await FeeStructure.findOne(activeFilter({
+            name: nameRegex,
+            grade: gradeMatchRegex(canonicalGrade),
+            academicYear_id: req.body.academicYear_id || null
+        }));
+        if (duplicate) {
+            return res.status(409).json({
+                message: `A fee structure named "${req.body.name}" already exists for ${canonicalGrade}.`
+            });
+        }
+
         const structure = await FeeStructure.create({
             ...req.body,
+            grade: canonicalGrade,
             dueDate: new Date(req.body.dueDate)
         });
         await logAudit(req, { action: 'CREATE', entityType: 'FeeStructure', entityId: structure._id, details: { name: structure.name, grade: structure.grade, amount: structure.amount } });
@@ -57,6 +74,24 @@ const recordPayment = async (req, res, next) => {
         ]);
         if (!student) return res.status(404).json({ message: 'Student not found' });
         if (!structure) return res.status(404).json({ message: 'Fee structure not found' });
+
+        if (amountPaid <= 0) {
+            return res.status(400).json({ message: 'Payment amount must be greater than zero.' });
+        }
+
+        // Guard against accidental double-submission of the exact same payment within 60 seconds
+        const recentDuplicate = await FeePayment.findOne({
+            student_id,
+            feeStructure_id,
+            amountPaid,
+            method,
+            createdAt: { $gte: new Date(Date.now() - 60 * 1000) }
+        });
+        if (recentDuplicate) {
+            return res.status(409).json({
+                message: `Duplicate payment detected (Receipt: ${recentDuplicate.receiptNumber}). Please wait a moment before recording another identical payment.`
+            });
+        }
 
         const receiptNumber = `RCP-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         const payment = await FeePayment.create({
