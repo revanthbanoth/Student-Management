@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BsBell, BsCheckCircleFill, BsClock, BsFileEarmarkText } from 'react-icons/bs';
 import api from '../api';
@@ -6,30 +6,69 @@ import { useAuth } from '../context/AuthContext';
 import BackButton from './BackButton';
 import { formatCurrencyInText } from '../utils/formatCurrency';
 
+const readCache = (key) => {
+  if (!key) return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeCache = (key, data) => {
+  if (!key) return;
+  try {
+    sessionStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    /* ignore storage quota errors */
+  }
+};
+
 const ViewNotifications = () => {
-  const [notifications, setNotifications] = useState([]);
-  const [selectedNotification, setSelectedNotification] = useState(null);
   const navigate = useNavigate();
   const { user } = useAuth();
   const role = user?.role;
   const userId = user?.id;
+  const cacheKey = role && userId ? `notificationsCache:${role}:${userId}` : '';
+
+  const [notifications, setNotifications] = useState(() => readCache(cacheKey) || []);
+  const [loading, setLoading] = useState(() => !readCache(cacheKey));
+  const [loadError, setLoadError] = useState('');
+  const [selectedNotification, setSelectedNotification] = useState(null);
+
+  const fetchNotifications = useCallback(() => {
+    if (!userId || !role) return;
+    setLoadError('');
+    if (!readCache(cacheKey)) setLoading(true);
+    api.get(`/notification/user/${role}/${userId}`)
+      .then((res) => {
+        const list = Array.isArray(res.data) ? res.data : [];
+        setNotifications(list);
+        writeCache(cacheKey, list);
+      })
+      .catch((err) => {
+        setLoadError(err.response?.data?.message || 'Unable to load notifications.');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, [role, userId, cacheKey]);
 
   useEffect(() => {
-    if (userId && role) {
-      api.get(`/notification/user/${role}/${userId}`)
-        .then((res) => setNotifications(res.data))
-        .catch((err) => console.log(err));
-    }
-  }, [role, userId]);
+    fetchNotifications();
+  }, [fetchNotifications]);
 
   const handleNotificationClick = async (notification) => {
     setSelectedNotification(notification);
     if (!notification.isRead) {
       try {
         await api.put(`/notification/read/${notification._id}`);
-        setNotifications((prev) =>
-          prev.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n))
-        );
+        setNotifications((prev) => {
+          const updated = prev.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n));
+          writeCache(cacheKey, updated);
+          return updated;
+        });
       } catch (err) {
         console.error(err);
       }
@@ -135,7 +174,32 @@ const ViewNotifications = () => {
         </div>
 
         <div className="space-y-3">
-          {notifications.length > 0 ? (
+          {loadError && (
+            <div role="alert" className="p-4 rounded-[8px] border border-[#FECACA] dark:border-[#7F1D1D] bg-[#FEF2F2] dark:bg-[#3A1E1E] text-[#991B1B] dark:text-[#FCA5A5] flex flex-wrap items-center justify-between gap-3 text-sm">
+              <span>{loadError}</span>
+              <button
+                type="button"
+                onClick={fetchNotifications}
+                className="min-h-[36px] px-3.5 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold hover:bg-[#162C49]"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="space-y-3" aria-label="Loading notifications">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="p-4 sm:p-5 rounded-[8px] border border-[var(--color-border)] bg-[var(--color-surface)] animate-pulse flex items-start gap-3.5">
+                  <span className="mt-1.5 w-2.5 h-2.5 rounded-full bg-[var(--color-border)] shrink-0" />
+                  <div className="flex-1 space-y-2.5">
+                    <div className="h-4 bg-[var(--color-paper)] rounded w-3/4" />
+                    <div className="h-3 bg-[var(--color-paper)] rounded w-1/4" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : notifications.length > 0 ? (
             notifications.map((n) => (
               <button
                 type="button"
@@ -183,13 +247,13 @@ const ViewNotifications = () => {
                 </div>
               </button>
             ))
-          ) : (
+          ) : !loadError ? (
             <div className="text-center py-16 bg-[var(--color-surface)] rounded-[8px] border border-[var(--color-border)]">
               <BsBell size={36} className="mx-auto text-[var(--color-muted)] mb-3" aria-hidden="true" />
               <p className="text-base font-semibold text-[var(--color-text)]">No notifications</p>
               <p className="text-sm text-[var(--color-muted)] mt-1">You are all caught up.</p>
             </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

@@ -53,4 +53,8 @@ const NotificationSchema = new mongoose.Schema({
     }
 });
 
+NotificationSchema.index({ recipient_role: 1, recipient_id: 1, date: -1 });
+NotificationSchema.index({ recipient_role: 1, target_class_id: 1, date: -1 });
+NotificationSchema.index({ recipient_role: 1, date: -1 });
+
 module.exports = mongoose.model('Notification', NotificationSchema);

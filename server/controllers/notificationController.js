@@ -133,7 +133,9 @@ const getUserNotifications = async (req, res, next) => {
         if (role === 'teacher') query.$or.push({ recipient_role: 'all-teachers' });
         if (role === 'student') {
             query.$or.push({ recipient_role: 'all-students' });
-            const student = await Student.findOne(activeFilter({ _id: userId }));
+            const student = await Student.findOne(activeFilter({ _id: userId }))
+                .select('class_id grade section')
+                .lean();
             if (student) {
                 query.$or.push({ recipient_role: 'grade-students', target_grade: gradeMatchRegex(student.grade) });
                 if (student.class_id) {
@@ -145,9 +147,11 @@ const getUserNotifications = async (req, res, next) => {
             }
         }
 
-        const notifications = await Notification.find(query).sort({ date: -1 });
-        const result = notifications.map((n) => {
-            const obj = n.toObject();
+        const notifications = await Notification.find(query)
+            .sort({ date: -1 })
+            .limit(100)
+            .lean();
+        const result = notifications.map((obj) => {
             if (obj.attachmentPublicId) {
                 obj.attachmentUrl = `${req.protocol}://${req.get('host')}/notification/${obj._id}/attachment`;
             }
