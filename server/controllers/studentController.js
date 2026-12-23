@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const XLSX = require('xlsx');
 const PDFDocument = require('pdfkit');
@@ -14,6 +15,7 @@ const {
     classStudentFilter,
     isTeacherAssignedToClass
 } = require('../services/accessService');
+const { formatGradeLabel, normalizeSection, canonicalGradeKey } = require('../utils/gradeUtils');
 const { logAudit } = require('../services/auditService');
 
 const buildStudentFilter = ({ search, grade, section, status }) => {
@@ -292,13 +294,29 @@ const promoteStudents = async (req, res, next) => {
             return res.status(400).json({ message: 'Target class (grade and section) is required for promotion.' });
         }
 
+        // Backend guard: prevent promoting students into their exact same current class/section
+        const targetStudents = await Student.find(activeFilter({ _id: { $in: studentIds } }))
+            .select('_id username roll class_id grade section status');
+        const sameClassStudents = targetStudents.filter((s) => {
+            if (matchedClass && s.class_id && String(s.class_id) === String(matchedClass._id)) return true;
+            return (
+                canonicalGradeKey(s.grade) === canonicalGradeKey(newGrade) &&
+                normalizeSection(s.section) === normalizeSection(newSection)
+            );
+        });
+        if (sameClassStudents.length > 0) {
+            return res.status(400).json({
+                message: `Cannot promote student(s) into the same class they are already in (${sameClassStudents.map((s) => s.username).join(', ')}).`
+            });
+        }
+
         const result = await Student.updateMany(
             activeFilter({ _id: { $in: studentIds } }),
             {
                 $set: {
                     class_id: matchedClass ? matchedClass._id : null,
-                    grade: newGrade,
-                    section: newSection,
+                    grade: formatGradeLabel(newGrade),
+                    section: normalizeSection(newSection),
                     status: 'Active'
                 }
             }
@@ -365,12 +383,16 @@ const importPreview = async (req, res, next) => {
 
         rawRows.forEach((raw, idx) => {
             const rowNum = idx + 2; // Header is row 1
+            const providedPassword = String(raw.password || raw.Password || '').trim();
+            const generatedTemp = !providedPassword;
+            const tempPassword = providedPassword || `CN-${crypto.randomBytes(4).toString('hex')}`;
+
             const candidate = {
                 username: String(raw.username || raw.Username || raw.name || raw.Name || '').trim(),
                 roll: String(raw.roll || raw.Roll || raw.rollNo || '').trim(),
-                password: String(raw.password || raw.Password || 'Welcome@123'),
-                grade: String(raw.grade || raw.Grade || raw.class || '').trim(),
-                section: String(raw.section || raw.Section || '').trim(),
+                password: tempPassword,
+                grade: formatGradeLabel(raw.grade || raw.Grade || raw.class || ''),
+                section: normalizeSection(raw.section || raw.Section || ''),
                 gender: String(raw.gender || raw.Gender || '').trim(),
                 contact: String(raw.contact || raw.Contact || '').trim(),
                 email: String(raw.email || raw.Email || '').trim(),
@@ -400,7 +422,7 @@ const importPreview = async (req, res, next) => {
 
             seenRolls.add(rKey);
             seenUsernames.add(uKey);
-            validRows.push({ row: rowNum, data: parsed.data });
+            validRows.push({ row: rowNum, data: parsed.data, generatedTemp });
         });
 
         return res.json({
@@ -427,6 +449,7 @@ const importCommit = async (req, res, next) => {
 
         let imported = 0;
         const skipped = [];
+        const issuedCredentials = [];
 
         for (const item of rows) {
             const payload = item.data || item;
@@ -441,13 +464,26 @@ const importCommit = async (req, res, next) => {
                 skipped.push({ roll: data.roll, reason: 'Already exists' });
                 continue;
             }
-            const hashedPassword = await bcrypt.hash(data.password, 12);
+            const tempPassword = item.generatedTemp ? `CN-${crypto.randomBytes(4).toString('hex')}` : data.password;
+            const hashedPassword = await bcrypt.hash(tempPassword, 12);
             const matchedClassId = classMap.get(`${data.grade}::${data.section}`) || null;
+            const admissionNumber = await generateAdmissionNumber();
             await Student.create({
                 ...data,
+                grade: formatGradeLabel(data.grade),
+                section: normalizeSection(data.section),
+                admissionNumber,
                 password: hashedPassword,
+                mustChangePassword: Boolean(item.generatedTemp),
                 class_id: matchedClassId
             });
+            if (item.generatedTemp) {
+                issuedCredentials.push({
+                    username: data.username,
+                    roll: data.roll,
+                    temporaryPassword: tempPassword
+                });
+            }
             imported++;
         }
 
@@ -457,7 +493,7 @@ const importCommit = async (req, res, next) => {
             details: { imported, skippedCount: skipped.length }
         });
 
-        return res.status(201).json({ imported, skipped });
+        return res.status(201).json({ imported, skipped, issuedCredentials });
     } catch (err) {
         return next(err);
     }
