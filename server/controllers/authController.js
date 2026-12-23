@@ -147,6 +147,12 @@ const forgotPassword = async (req, res, next) => {
             text: `Reset your password (valid for 30 minutes): ${resetUrl}`
         });
 
+        await logAudit({ user: { id: String(account._id), role, username: account.username } }, {
+            action: 'FORGOT_PASSWORD_REQUEST',
+            entityType: role,
+            entityId: account._id
+        });
+
         return res.json(genericResponse);
     } catch (err) {
         return next(err);

@@ -8,10 +8,14 @@ const Assignments = () => {
   const [classes, setClasses] = useState([]);
   const [subjects, setSubjects] = useState([]);
   const [years, setYears] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ teacher_id: '', class_id: '', subject_id: '', academicYear_id: '' });
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const loadAll = async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const [a, t, c, s, y] = await Promise.all([
         api.get('/assignment'),
@@ -26,7 +30,9 @@ const Assignments = () => {
       setSubjects(s.data);
       setYears(y.data);
     } catch (err) {
-      console.error(err);
+      setLoadError(err.response?.data?.message || 'Unable to load assignments.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -106,9 +112,18 @@ const Assignments = () => {
                 </td>
               </tr>
             ))}
-            {assignments.length === 0 && (
+            {loading ? (
+              <tr><td colSpan="5" className="p-8 text-center text-[var(--color-muted)]">Loading assignments...</td></tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan="5" className="p-8 text-center text-[#A4432F] dark:text-[#FCA5A5]">
+                  <p className="mb-3">{loadError}</p>
+                  <button type="button" onClick={loadAll} className="min-h-[38px] px-4 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold">Retry</button>
+                </td>
+              </tr>
+            ) : assignments.length === 0 ? (
               <tr><td colSpan="5" className="p-8 text-center text-[var(--color-muted)]">No assignments yet.</td></tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>

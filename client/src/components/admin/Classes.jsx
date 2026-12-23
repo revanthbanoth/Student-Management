@@ -7,17 +7,22 @@ import { BsPlus, BsTrash } from 'react-icons/bs';
 
 const Classes = () => {
   const [classes, setClasses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const { toast } = useToast();
+
+  const fetchClasses = () => {
+    setLoading(true);
+    setLoadError('');
+    api.get('/class/classes')
+      .then((res) => setClasses(res.data))
+      .catch((err) => setLoadError(err.response?.data?.message || 'Unable to load classes.'))
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
     fetchClasses();
   }, []);
-
-  const fetchClasses = () => {
-    api.get('/class/classes')
-      .then((res) => setClasses(res.data))
-      .catch((err) => console.log(err));
-  };
 
   const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to delete this class?')) {
@@ -87,13 +92,22 @@ const Classes = () => {
                 </td>
               </tr>
             ))}
-            {classes.length === 0 && (
+            {loading ? (
+              <tr><td colSpan="4" className="p-10 text-center text-[var(--color-muted)]">Loading classes...</td></tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan="4" className="p-10 text-center text-[#A4432F] dark:text-[#FCA5A5]">
+                  <p className="mb-3">{loadError}</p>
+                  <button type="button" onClick={fetchClasses} className="min-h-[38px] px-4 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold">Retry</button>
+                </td>
+              </tr>
+            ) : classes.length === 0 ? (
               <tr>
                 <td colSpan="4" className="p-10 text-center text-[var(--color-muted)]">
                   No classes found. Add one to get started.
                 </td>
               </tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>

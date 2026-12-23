@@ -12,6 +12,8 @@ const Fees = () => {
   const [structures, setStructures] = useState([]);
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [studentFees, setStudentFees] = useState(null);
   const [structForm, setStructForm] = useState({ name: '', grade: '', amount: '', dueDate: '', description: '' });
@@ -19,14 +21,22 @@ const Fees = () => {
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const loadAll = useCallback(async () => {
-    const [st, su, cl] = await Promise.all([
-      api.get('/fee/structure'),
-      api.get('/student/students'),
-      api.get('/class/classes')
-    ]);
-    setStructures(st.data);
-    setStudents(Array.isArray(su.data) ? su.data : su.data.students || []);
-    setClasses(Array.isArray(cl.data) ? cl.data : []);
+    setLoading(true);
+    setLoadError('');
+    try {
+      const [st, su, cl] = await Promise.all([
+        api.get('/fee/structure'),
+        api.get('/student/students'),
+        api.get('/class/classes')
+      ]);
+      setStructures(st.data);
+      setStudents(Array.isArray(su.data) ? su.data : su.data.students || []);
+      setClasses(Array.isArray(cl.data) ? cl.data : []);
+    } catch (err) {
+      setLoadError(err.response?.data?.message || 'Unable to load fee data.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const gradeOptions = [...new Set([...classes.map((c) => c.name).filter(Boolean), ...DEFAULT_GRADES])];
@@ -116,7 +126,11 @@ const Fees = () => {
         <h2 className="text-base font-bold text-[var(--color-text)]">Student Dues & Manual Payment Entry</h2>
         <select aria-label="Select Student" className="w-full max-w-md min-h-[44px] bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[6px] px-3 text-base text-[var(--color-text)]" value={selectedStudentId} onChange={(e) => loadStudentFees(e.target.value)}>
           <option value="">-- Select Student --</option>
-          {students.map((s) => <option key={s._id} value={s._id}>{s.username} ({s.roll}) - Grade {s.grade}</option>)}
+          {students.map((s) => {
+            const g = String(s.grade || '').trim();
+            const gradeText = /^grade\s+/i.test(g) ? g : `Grade ${g}`;
+            return <option key={s._id} value={s._id}>{s.username} ({s.roll}) - {gradeText}</option>;
+          })}
         </select>
 
         {studentFees && (
@@ -186,16 +200,31 @@ const Fees = () => {
 
       <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[8px] p-5">
         <h2 className="text-base font-bold text-[var(--color-text)] mb-3">All Fee Structures</h2>
-        <div className="space-y-2 text-sm">
-          {structures.map((s) => (
-            <div key={s._id} className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3 flex flex-wrap justify-between gap-2">
-              <span className="text-[var(--color-text)]">
-                <strong>{s.name}</strong> — Grade {s.grade} <span className="text-[var(--color-muted)]">(Due: {new Date(s.dueDate).toLocaleDateString()})</span>
-              </span>
-              <span className="font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7]">{formatINR(s.amount)}</span>
-            </div>
-          ))}
-        </div>
+        {loading ? (
+          <p className="text-sm text-[var(--color-muted)] py-4">Loading fee structures...</p>
+        ) : loadError ? (
+          <div className="text-sm text-[#A4432F] dark:text-[#FCA5A5] py-4 flex items-center justify-between gap-3">
+            <span>{loadError}</span>
+            <button type="button" onClick={loadAll} className="min-h-[36px] px-3.5 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold">Retry</button>
+          </div>
+        ) : structures.length === 0 ? (
+          <p className="text-sm text-[var(--color-muted)] py-4">No fee structures created yet.</p>
+        ) : (
+          <div className="space-y-2 text-sm">
+            {structures.map((s) => {
+              const g = String(s.grade || '').trim();
+              const gradeText = /^grade\s+/i.test(g) ? g : `Grade ${g}`;
+              return (
+                <div key={s._id} className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3 flex flex-wrap justify-between gap-2">
+                  <span className="text-[var(--color-text)]">
+                    <strong>{s.name}</strong> — {gradeText} <span className="text-[var(--color-muted)]">(Due: {new Date(s.dueDate).toLocaleDateString()})</span>
+                  </span>
+                  <span className="font-bold tabular-nums text-[#15803D] dark:text-[#6EE7B7]">{formatINR(s.amount)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

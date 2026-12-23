@@ -4,13 +4,18 @@ import BackButton from '../BackButton';
 
 const AcademicYears = () => {
   const [years, setYears] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ name: '', startDate: '', endDate: '', isCurrent: true });
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const loadYears = () => {
+    setLoading(true);
+    setLoadError('');
     api.get('/academic-year')
       .then((res) => setYears(res.data))
-      .catch((err) => console.error(err));
+      .catch((err) => setLoadError(err.response?.data?.message || 'Unable to load academic years.'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -105,9 +110,18 @@ const AcademicYears = () => {
                 </td>
               </tr>
             ))}
-            {years.length === 0 && (
+            {loading ? (
+              <tr><td colSpan="4" className="p-8 text-center text-[var(--color-muted)]">Loading academic years...</td></tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan="4" className="p-8 text-center text-[#A4432F] dark:text-[#FCA5A5]">
+                  <p className="mb-3">{loadError}</p>
+                  <button type="button" onClick={loadYears} className="min-h-[38px] px-4 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold">Retry</button>
+                </td>
+              </tr>
+            ) : years.length === 0 ? (
               <tr><td colSpan="4" className="p-8 text-center text-[var(--color-muted)]">No academic years yet.</td></tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>

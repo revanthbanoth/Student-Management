@@ -2,17 +2,37 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BsArrowLeft, BsBuilding, BsTelephone, BsClock, BsInfoCircle } from 'react-icons/bs';
 import AuthLayout from './editorial/AuthLayout';
+import api from '../api';
 import { schoolContent } from '../content/schoolContent';
 import libraryImg from '../assets/school/library.jpg';
 
 const ForgotPassword = () => {
   const [role, setRole] = useState('student');
   const [identifier, setIdentifier] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [resultMessage, setResultMessage] = useState('');
+  const [error, setError] = useState('');
   const [showPopup, setShowPopup] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setShowPopup(true);
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await api.post('/auth/forgot-password', {
+        identifier: identifier.trim(),
+        role
+      });
+      setResultMessage(
+        res.data?.message ||
+          'If a matching account with an email exists, a password reset link has been sent.'
+      );
+      setShowPopup(true);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to process your request right now. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,11 +56,14 @@ const ForgotPassword = () => {
               <BsInfoCircle size={24} aria-hidden="true" />
             </div>
             <h2 id="forgot-popup-title" className="text-xl font-bold text-[var(--color-text)]">
-              Meet the Admin Office
+              Check Email or Meet Admin Office
             </h2>
-            <p className="text-sm text-[var(--color-muted)] leading-relaxed">
-              Please visit or contact the <strong>School Admin Office</strong> to reset your{' '}
-              {role} password{identifier.trim() ? ` for "${identifier.trim()}"` : ''}.
+            <p className="text-sm text-[var(--color-text)] leading-relaxed">
+              {resultMessage}
+            </p>
+            <p className="text-xs text-[var(--color-muted)] leading-relaxed">
+              No email on file? Please visit or contact the <strong>School Admin Office</strong> to reset your{' '}
+              {role} password.
             </p>
             <div className="bg-[var(--color-paper)] border border-[var(--color-border)] rounded-[6px] p-3 text-xs text-[var(--color-text)] space-y-1.5 text-left">
               <p className="flex items-center gap-2"><BsBuilding className="text-[#D98A16] shrink-0" aria-hidden="true" /> {schoolContent.name}</p>
@@ -114,11 +137,18 @@ const ForgotPassword = () => {
           />
         </div>
 
+        {error && (
+          <div role="alert" className="p-3 rounded-[6px] bg-[#FEF2F2] dark:bg-[#3A1E1E] border border-[#FECACA] dark:border-[#7F1D1D] text-sm text-[#991B1B] dark:text-[#FCA5A5]">
+            {error}
+          </div>
+        )}
+
         <button
           type="submit"
-          className="w-full min-h-[48px] px-4 rounded-[6px] bg-[#1E3A5F] hover:bg-[#162C49] text-white font-semibold text-base transition-colors"
+          disabled={submitting}
+          className="w-full min-h-[48px] px-4 rounded-[6px] bg-[#1E3A5F] hover:bg-[#162C49] disabled:opacity-60 text-white font-semibold text-base transition-colors"
         >
-          Request Password Reset
+          {submitting ? 'Submitting...' : 'Request Password Reset'}
         </button>
       </form>
 

@@ -4,13 +4,18 @@ import BackButton from '../BackButton';
 
 const Subjects = () => {
   const [subjects, setSubjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [form, setForm] = useState({ name: '', code: '', description: '' });
   const [feedback, setFeedback] = useState({ type: '', text: '' });
 
   const loadSubjects = () => {
+    setLoading(true);
+    setLoadError('');
     api.get('/subject')
       .then((res) => setSubjects(res.data))
-      .catch((err) => console.error(err));
+      .catch((err) => setLoadError(err.response?.data?.message || 'Unable to load subjects.'))
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -83,9 +88,18 @@ const Subjects = () => {
                 </td>
               </tr>
             ))}
-            {subjects.length === 0 && (
+            {loading ? (
+              <tr><td colSpan="4" className="p-8 text-center text-[var(--color-muted)]">Loading subjects...</td></tr>
+            ) : loadError ? (
+              <tr>
+                <td colSpan="4" className="p-8 text-center text-[#A4432F] dark:text-[#FCA5A5]">
+                  <p className="mb-3">{loadError}</p>
+                  <button type="button" onClick={loadSubjects} className="min-h-[38px] px-4 rounded-[6px] bg-[#1E3A5F] text-white text-xs font-semibold">Retry</button>
+                </td>
+              </tr>
+            ) : subjects.length === 0 ? (
               <tr><td colSpan="4" className="p-8 text-center text-[var(--color-muted)]">No subjects added yet.</td></tr>
-            )}
+            ) : null}
           </tbody>
         </table>
       </div>
